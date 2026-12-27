@@ -13,10 +13,10 @@ server {
 
 server {
     listen 443 ssl;
-    server_name sci.${DOMAIN_NAME};
+    server_name ${DOMAIN_NAME};
 
-    ssl_certificate /etc/letsencrypt/live/sci.${DOMAIN_NAME}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/sci.${DOMAIN_NAME}/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers on;
@@ -43,8 +43,8 @@ server {
     listen 443 ssl;
     server_name test.${DOMAIN_NAME};
 
-    ssl_certificate /etc/letsencrypt/live/sci.${DOMAIN_NAME}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/sci.${DOMAIN_NAME}/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers on;
@@ -81,8 +81,8 @@ server {
     listen 443 ssl;
     server_name api.${DOMAIN_NAME};
 
-    ssl_certificate /etc/letsencrypt/live/sci.${DOMAIN_NAME}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/sci.${DOMAIN_NAME}/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers on;
@@ -109,8 +109,8 @@ server {
     listen 443 ssl;
     server_name auth.${DOMAIN_NAME};
 
-    ssl_certificate /etc/letsencrypt/live/sci.${DOMAIN_NAME}/fullchain.pem;
-    ssl_certificate_key /etc/letsencrypt/live/sci.${DOMAIN_NAME}/privkey.pem;
+    ssl_certificate /etc/letsencrypt/live/${DOMAIN_NAME}/fullchain.pem;
+    ssl_certificate_key /etc/letsencrypt/live/${DOMAIN_NAME}/privkey.pem;
 
     ssl_protocols TLSv1.2 TLSv1.3;
     ssl_prefer_server_ciphers on;
