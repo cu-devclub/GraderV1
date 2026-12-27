@@ -4,7 +4,7 @@ import withReactContent from 'sweetalert2-react-content';
 import React, { useState, useEffect, useCallback} from 'react';
 import Navbar from '../../components/Navbar';
 import { useNavigate } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import { CodeSlash, FileEarmark, Download } from 'react-bootstrap-icons';
 import Shimmer from '../../components/Shimmer';
 import { showExamRuleAck } from '../../components/examRule';

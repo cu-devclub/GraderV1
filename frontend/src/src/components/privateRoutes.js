@@ -1,14 +1,15 @@
 import Swal from 'sweetalert2'
 import withReactContent from 'sweetalert2-react-content';
 
-import { Outlet, Navigate, useHref } from 'react-router-dom';
+import { Outlet, Navigate, useLocation } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from './cookies';
 
 function PrivateRoutes() {
     const [Token, setToken] = useState(false);
     const [loading, setLoading] = useState(true);
-    const url = useHref()
+    // basename-free, so <Navigate to={url}> does not prefix /test twice
+    const url = useLocation().pathname
 
     useEffect(() => {
         const checkAuth = async () => {

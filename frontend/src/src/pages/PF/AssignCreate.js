@@ -4,12 +4,13 @@ import withReactContent from 'sweetalert2-react-content';
 import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar'
 import { useNavigate } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 import PinInput from '../../components/pin';
 import ExamRuleModal from '../../components/ExamRuleModal';
 import { ArrowLeftCircle, X, Paperclip, Plus, ArrowsFullscreen, FileEarmark, Eye, EyeSlash, JournalText } from 'react-bootstrap-icons';
 import toast from 'react-hot-toast';
+import { withBase } from '../../components/basePath';
 
 const host = `${process.env.REACT_APP_HOST}`
 
@@ -390,7 +391,7 @@ function AssignCreate() {
                 icon: "success"
             }).then(ok => {
                 if(ok)
-                    window.location.href = "/AssignList"
+                    window.location.href = withBase("/AssignList")
             });
           }else{
             withReactContent(Swal).fire({

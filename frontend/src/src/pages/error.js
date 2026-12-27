@@ -1,5 +1,6 @@
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js'; 
+import { withBase } from '../components/basePath';
 
 function Error() {
     return (
@@ -48,7 +49,7 @@ function Error() {
                 </svg>
             </div>
             <center>
-                <button type="button" class="btn btn-outline-dark" onClick={() => document.location.href = "/"}>Home</button>
+                <button type="button" class="btn btn-outline-dark" onClick={() => document.location.href = withBase("/")}>Home</button>
             </center>
         </div>
     )

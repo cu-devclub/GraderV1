@@ -3,7 +3,7 @@ import withReactContent from 'sweetalert2-react-content';
 
 import { Outlet, Navigate } from 'react-router-dom';
 import { useEffect, useState } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from './cookies';
 
 function PublicRoutes() {
     const [Token, setToken] = useState(false);

@@ -16,7 +16,9 @@ services:
       DBUSER: ${DB_USER:-grader}
       DBPASS: ${DB_PASSWORD:-graderpassword}
       DBNAME: ${DB_NAME:-grader_test}
-      DOMAIN: ${DOMAIN:-https://test.cugrader.com}
+      DOMAIN: ${DOMAIN:-https://${DOMAIN_NAME:-grader.sc.chula.ac.th}/test/}
+      JWT_ACCESS_COOKIE_PATH: /test/api
+      JWT_ACCESS_CSRF_COOKIE_PATH: /test
       PUBKEY: ${ASSIGNMENT_RSA_PUBLIC_KEY:-${PUBKEY}}
       PRIKEY: ${ASSIGNMENT_RSA_PRIVATE_KEY:-${PRIKEY}}
       PYTHONUNBUFFERED: "1"

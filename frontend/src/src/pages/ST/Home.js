@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback, useRef } from 'react';
 import Navbar from '../../components/Navbar.js';
 import { useNavigate } from 'react-router-dom';
 import { ThreeDotsVertical } from 'react-bootstrap-icons';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 
 const host = `${process.env.REACT_APP_HOST}`

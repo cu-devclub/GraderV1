@@ -1,6 +1,7 @@
 import React from 'react'
 import { useState, useEffect } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from '../components/cookies';
+import { withBase } from '../components/basePath';
 
 function Logout(){
     const [isRun, ] = useState(0);
@@ -18,7 +19,7 @@ function Logout(){
         Cookies.remove('uid')
         Cookies.remove('role')
         Cookies.remove('csrf_token')
-        window.location.href = "/login"
+        window.location.href = withBase("/login")
     }
 
     useEffect(() => {
