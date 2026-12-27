@@ -7,6 +7,7 @@ import { useNavigate } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import { CodeSlash, FileEarmark, Download } from 'react-bootstrap-icons';
 import Shimmer from '../../components/Shimmer';
+import { showExamRuleAck } from '../../components/examRule';
 // import PinInput from '../../components/pin';
 
 const host = `${process.env.REACT_APP_HOST}`;
@@ -66,7 +67,7 @@ function Lab() {
         }
       });
       const data = await response.json();
-      setLabInfo(data.data)
+      if (data.success) setLabInfo(data.data); else console.error(data.msg);
     } catch (error) {
       console.error('Error fetching data:', error);
     }
@@ -85,7 +86,7 @@ function Lab() {
           }
         });
         const data = await response.json();
-        setLabInfo(data.data)
+        if (data.success) setLabInfo(data.data); else console.error(data.msg);
       } catch (error) {
         console.error('Error fetching data:', error);
       }
@@ -195,6 +196,26 @@ function Lab() {
 
   useEffect(() => {
     if (LabInfo && !LabInfo.Info.Access && LabInfo.Info.Exam && !LabInfo.Info.Lock) {
+      // exam rules come before check-in; once acknowledged this effect runs again and shows check-in
+      if (LabInfo.Info.ExamRule && !LabInfo.Info.RuleAck) {
+        showExamRuleAck(LabInfo.Info.ExamRule, LabInfo.Info.StudentName, async (name) => {
+          const response = await fetch(`${host}/ST/assignment/ruleack`, {
+            method: 'POST',
+            credentials: "include",
+            headers: {
+              "Content-type": "application/json; charset=UTF-8",
+              "Access-Control-Allow-Origin": "*",
+              "X-CSRF-TOKEN": Cookies.get("csrf_token")
+            },
+            body: JSON.stringify({ LID: LID, Ack: true, Name: name, RuleHash: LabInfo.Info.RuleHash })
+          });
+          return response.json();
+        }).then(() => {
+          setLabInfo((prev) => ({ ...prev, Info: { ...prev.Info, RuleAck: true } }));
+        });
+        return;
+      }
+
       let isActionTriggered = false;
 
       const submitPin = (pin) => {

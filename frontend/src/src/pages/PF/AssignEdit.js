@@ -4,10 +4,11 @@ import withReactContent from 'sweetalert2-react-content';
 import React, { useState, useEffect } from 'react';
 import Navbar from '../../components/Navbar'
 import PinInput from '../../components/pin';
+import ExamRuleModal from '../../components/ExamRuleModal';
 import { useNavigate, useLocation } from 'react-router-dom';
 import Cookies from 'js-cookie';
 import Shimmer from '../../components/Shimmer';
-import { FileEarmark, Download, Trash, PencilSquare, Plus, Eye, EyeSlash, ArrowLeftCircle, X, Paperclip, ArrowsFullscreen } from 'react-bootstrap-icons';
+import { FileEarmark, Download, Trash, PencilSquare, Plus, Eye, EyeSlash, ArrowLeftCircle, X, Paperclip, ArrowsFullscreen, JournalText } from 'react-bootstrap-icons';
 import toast from 'react-hot-toast';
 
 const host = `${process.env.REACT_APP_HOST}`
@@ -55,6 +56,9 @@ function AssignEdit() {
 
   // exampin
   const [examPin, setExamPin] = useState("");
+  // Rules students must type before check-in (exam mode), saved with the lab
+  const [examRule, setExamRule] = useState("");
+  const [showRuleModal, setShowRuleModal] = useState(false);
 
   const fetchLab = async () => {
     try {
@@ -79,6 +83,7 @@ function AssignEdit() {
         setIsExam(data.data.isExam)
         setIsExamFromServ(data.data.isExam)
         setExamPin(data.data.ExamPin)
+        setExamRule(data.data.ExamRule || "")
         setHasAccess(data.data.hasAccess !== false)
 
         setIsGroup(data.data.IsGroup)
@@ -120,6 +125,7 @@ function AssignEdit() {
           setIsExam(data.data.isExam)
           setIsExamFromServ(data.data.isExam)
           setExamPin(data.data.ExamPin)
+          setExamRule(data.data.ExamRule || "")
           setHasAccess(data.data.hasAccess !== false)
   
           setIsGroup(data.data.IsGroup)
@@ -203,6 +209,31 @@ function AssignEdit() {
       }
     } catch (error) {
       console.error(error);
+    }
+  }
+
+  // Saves the rules immediately, so they don't depend on saving the whole assignment
+  const handleSaveRule = async (rule) => {
+    try {
+      const response = await fetch(`${host}/TA/class/Assign/examrule`, {
+        method: 'POST',
+        credentials: "include",
+        headers: {
+            "Content-type": "application/json; charset=UTF-8",
+            "X-CSRF-TOKEN": Cookies.get("csrf_token")
+        },
+        body: JSON.stringify({ LID: LID, ExamRule: rule }),
+      });
+      const data = await response.json();
+      if (data.success) {
+        setExamRule(rule);
+        setShowRuleModal(false);
+        toast.success(data.msg);
+      } else {
+        toast.error(data.msg);
+      }
+    } catch (error) {
+      toast.error('Failed to connect to server.');
     }
   }
 
@@ -312,6 +343,7 @@ function AssignEdit() {
           formData.append('ShowOnLock', showLock);
           formData.append('isExam', isExam);
           formData.append('ExamPin', examPin);
+          formData.append('ExamRule', examRule);
 
           formData.append('CSYID', classId);
 
@@ -847,6 +879,12 @@ function AssignEdit() {
 
   return (
     <div>
+      <ExamRuleModal
+        show={showRuleModal}
+        value={examRule}
+        onSave={handleSaveRule}
+        onClose={() => setShowRuleModal(false)}
+      />
       {showTAModal && (
         <div style={{ position: 'fixed', top: 0, left: 0, right: 0, bottom: 0, backgroundColor: 'rgba(0,0,0,0.5)', zIndex: 1050, display: 'flex', alignItems: 'center', justifyContent: 'center' }}>
           <div style={{ backgroundColor: 'white', borderRadius: '12px', padding: '2rem', width: '800px', maxWidth: '95%', maxHeight: '80vh', overflowY: 'auto' }}>
@@ -1120,6 +1158,15 @@ function AssignEdit() {
                       style={{ marginTop: '1rem', width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}
                     >
                       <ArrowsFullscreen size={16} /> Show pin fullscreen
+                    </button>
+                    <button
+                      type="button"
+                      className="btn btn-outline-dark"
+                      onClick={() => setShowRuleModal(true)}
+                      disabled={!isExam}
+                      style={{ marginTop: '1rem', width: '100%', display: 'flex', justifyContent: 'center', alignItems: 'center', gap: '8px' }}
+                    >
+                      <JournalText size={16} /> {examRule ? 'Edit exam rules' : 'Set exam rules'}
                     </button>
                     {Cookies.get("role") === "2" && (
                       <button 
