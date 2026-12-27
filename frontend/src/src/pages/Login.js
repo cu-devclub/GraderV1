@@ -12,7 +12,8 @@ function Login() {
       	<div className="row" style={{height: "100%"}}>
         	<div className="col-lg-6 text-center align-self-center">
           		<img style={{marginTop: "20px"}} src="icon.jpg" width="150" alt='logo'/>
-          		<h2>Grader</h2>
+          		<h2>CuGrader</h2>
+          		<p className="text-muted small">Formerly sci.cugrader.com</p>
         	</div>
 
         	<div className="col align-self-center">

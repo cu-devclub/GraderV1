@@ -1,3 +1,6 @@
-# https://www.robotstxt.org/robotstxt.html
+# /api stays crawlable: the pages call it while rendering.
 User-agent: *
-Disallow:
+Disallow: /auth/
+Disallow: /test/
+
+Sitemap: https://grader.sc.chula.ac.th/sitemap.xml
