@@ -1,4 +1,4 @@
-import Cookies from 'js-cookie';
+import Cookies from './cookies';
 
 export const useAuth = async () => {
     const response = await fetch(`${process.env.REACT_APP_HOST}/glob/auth/checkauth`, {

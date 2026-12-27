@@ -4,7 +4,7 @@ import withReactContent from 'sweetalert2-react-content';
 import { Scanner } from '@yudiel/react-qr-scanner';
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 
 const host = `${process.env.REACT_APP_HOST}`

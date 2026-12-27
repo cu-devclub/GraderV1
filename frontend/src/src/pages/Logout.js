@@ -3,7 +3,8 @@ import withReactContent from 'sweetalert2-react-content';
 
 import React from 'react'
 import { useState, useEffect } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from '../components/cookies';
+import { withBase } from '../components/basePath';
 
 function Logout(){
     const [isRun, ] = useState(0);
@@ -28,7 +29,7 @@ function Logout(){
                 Cookies.remove('uid')
                 Cookies.remove('role')
                 Cookies.remove('csrf_token')
-                window.location.href = "/login"
+                window.location.href = withBase("/login")
             }else{
                 withReactContent(Swal).fire({
                     title: "Logout error!",
@@ -36,7 +37,7 @@ function Logout(){
                     icon: "error"
                 }).then(ok => {
                     if(ok)
-                        window.location.href = "/"
+                        window.location.href = withBase("/")
                 });
             }
         }catch(error){
@@ -46,7 +47,7 @@ function Logout(){
                 icon: "error"
             }).then(ok => {
                 if(ok)
-                    window.location.href = "/"
+                    window.location.href = withBase("/")
             });
         }
     }

@@ -2,7 +2,8 @@ import Swal from 'sweetalert2'
 import withReactContent from 'sweetalert2-react-content';
 
 import React,{useEffect, useState} from 'react';
-import Cookies from 'js-cookie';
+import Cookies from '../components/cookies';
+import { withBase } from '../components/basePath';
 
 
 function Callback() {
@@ -41,7 +42,7 @@ function Callback() {
                     icon: "success"
                 }).then(ok => {
                     if(ok)
-                        window.location.href = "/"
+                        window.location.href = withBase("/")
                 })
             }else{
                 withReactContent(Swal).fire({
@@ -50,7 +51,7 @@ function Callback() {
                     icon: "error"
                 }).then(ok => {
                     if(ok)
-                        window.location.href = "/login"
+                        window.location.href = withBase("/login")
                 });
             }
         }catch(error){
@@ -60,7 +61,7 @@ function Callback() {
                 icon: "error"
             }).then(ok => {
                 if(ok)
-                    window.location.href = "/login"
+                    window.location.href = withBase("/login")
             });
         }
     }

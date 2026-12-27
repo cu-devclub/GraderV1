@@ -42,6 +42,7 @@ jobs:
           PORT=${{ secrets.TEST_PORT_FRONT }}
           REACT_APP_HOST=${{ secrets.TEST_API }}
           REACT_APP_DEV=${{ secrets.TEST_DEV }}
+          PUBLIC_URL=/test
           EOF
       -
         name: Set up QEMU

@@ -4,7 +4,7 @@ import withReactContent from 'sweetalert2-react-content';
 import { Outlet, Navigate, useParams } from 'react-router-dom';
 import { useEffect, useState } from 'react';
 import { usePerm } from './usePerm';
-import Cookies from 'js-cookie';
+import Cookies from './cookies';
 
 const host = `${process.env.REACT_APP_HOST}`;
 

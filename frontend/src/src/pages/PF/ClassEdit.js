@@ -4,10 +4,11 @@ import withReactContent from 'sweetalert2-react-content';
 import Navbar from '../../components/Navbar'
 import { useNavigate} from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 import { Download, ThreeDotsVertical } from 'react-bootstrap-icons';
 import CustomModal from '../../components/CustomModal';
+import { withBase } from '../../components/basePath';
 
 const host = `${process.env.REACT_APP_HOST}`
 
@@ -166,7 +167,7 @@ function ClassEdit() {
                             icon: "success"
                         }).then(ok => {
                             if(ok)
-                                window.location.href = "/"
+                                window.location.href = withBase("/")
                         });
                     }else{
                         withReactContent(Swal).fire({
@@ -224,7 +225,7 @@ function ClassEdit() {
                         icon: "success"
                     }).then(ok => {
                         if(ok)
-                            window.location.href = "/"
+                            window.location.href = withBase("/")
                     });
                 }else{
                     withReactContent(Swal).fire({
@@ -336,7 +337,7 @@ function ClassEdit() {
     //                         icon: "success"
     //                     }).then(ok => {
     //                         if(ok)
-    //                             window.location.href = "/"
+    //                             window.location.href = withBase("/")
     //                     });
     //                 }else{
     //                     withReactContent(Swal).fire({

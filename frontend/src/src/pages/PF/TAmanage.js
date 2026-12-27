@@ -5,7 +5,7 @@ import Navbar from '../../components/Navbar'
 import { useNavigate } from 'react-router-dom';
 import React, { useState, useEffect } from 'react';
 import { Search, X } from 'react-bootstrap-icons';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 
 const host = `${process.env.REACT_APP_HOST}`

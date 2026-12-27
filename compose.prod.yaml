@@ -5,23 +5,45 @@ services:
       dockerfile: dockerfile
     restart: unless-stopped
     ports:
-      - "${PROXY_HTTP_PORT:-80}:80"
-      - "${PROXY_HTTPS_PORT:-443}:443"
+      - "${PROXY_HTTP_PORT:-80}:9080"
+      - "${PROXY_HTTPS_PORT:-443}:9443"
     environment:
-      DOMAIN_NAME: ${DOMAIN_NAME:-example.com}
-      FRONTEND_URL: ${FRONTEND_URL:-frontend:80}
-      TEST_FRONTEND_URL: ${TEST_FRONTEND_URL:-test-frontend:80}
-      API_URL: ${API_URL:-backend:5000}
-      TEST_BACKEND_URL: ${TEST_BACKEND_URL:-test-backend:5000}
-      AUTH_URL: ${AUTH_URL:-auth:5050}
-    volumes:
-      - ${LETSENCRYPT_PATH:-/etc/letsencrypt}:/etc/letsencrypt:ro
+      DOMAIN_NAME: ${DOMAIN_NAME:-grader.sc.chula.ac.th}
+      APISIX_ADMIN_KEY: ${APISIX_ADMIN_KEY:-}
+      ACME_EMAIL: ${ACME_EMAIL:-}
+      ACME_DIRECTORY_URL: ${ACME_DIRECTORY_URL:-https://acme-v02.api.letsencrypt.org/directory}
+      ACME_CHECK_INTERVAL: ${ACME_CHECK_INTERVAL:-21600}
     depends_on:
-      - backend
-      - frontend
-      - auth
+      etcd:
+        condition: service_healthy
     networks:
       - grader-network
+      - gateway-etcd
+    labels:
+      # built here, so watchtower has nothing to pull
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # APISIX state: routes (re-applied from git on start), certificate, ACME account
+  etcd:
+    image: quay.io/coreos/etcd:v3.5.37
+    restart: unless-stopped
+    command:
+      - etcd
+      - --data-dir=/etcd-data
+      - --listen-client-urls=http://0.0.0.0:2379
+      - --advertise-client-urls=http://etcd:2379
+      - --auto-compaction-retention=1
+    volumes:
+      - etcd-data:/etcd-data
+    healthcheck:
+      test: ["CMD", "etcdctl", "endpoint", "health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    networks:
+      - gateway-etcd
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
 
   backend:
     image: ghcr.io/cu-devclub/graderv1:api-latest
@@ -40,7 +62,9 @@ services:
       DBUSER: ${DB_USER:-grader}
       DBPASS: ${DB_PASSWORD:-graderpassword}
       DBNAME: ${DB_NAME:-grader_dev}
-      DOMAIN: ${DOMAIN:-https://sci.cugrader.com}
+      DOMAIN: ${DOMAIN:-https://${DOMAIN_NAME:-grader.sc.chula.ac.th}/}
+      JWT_ACCESS_COOKIE_PATH: /api
+      JWT_ACCESS_CSRF_COOKIE_PATH: /
       PUBKEY: ${ASSIGNMENT_RSA_PUBLIC_KEY:-${PUBKEY}}
       PRIKEY: ${ASSIGNMENT_RSA_PRIVATE_KEY:-${PRIKEY}}
       AUTH_PRIKEY: ${AUTHEN_RSA_PRIVATE_KEY:-${PRIKEY}}
@@ -69,7 +93,7 @@ services:
     environment:
       COOKIE_SECRET: ${SESSION_COOKIE_SECRET_KEY:-${COOKIE_SECRET}}
       PUBKEY: ${AUTHEN_RSA_PUBLIC_KEY:-${PUBKEY}}
-      FRONTEND_CALLBACK_URL: ${FRONTEND_CALLBACK_URL:-https://sci.${DOMAIN_NAME:-cugrader.com}/callback}
+      FRONTEND_CALLBACK_URL: ${FRONTEND_CALLBACK_URL:-https://${DOMAIN_NAME:-grader.sc.chula.ac.th}/callback}
     volumes:
       - ${CLIENT_SECRETS_PATH:-./client_secrets.json}:/usr/src/app/client_secrets.json:ro
     networks:
@@ -89,3 +113,11 @@ services:
       - --interval
       - "60"
       - --cleanup
+
+networks:
+  # only the proxy can reach etcd (no auth, holds the private key)
+  gateway-etcd:
+    internal: true
+
+volumes:
+  etcd-data:

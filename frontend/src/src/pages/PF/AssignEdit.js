@@ -6,10 +6,11 @@ import Navbar from '../../components/Navbar'
 import PinInput from '../../components/pin';
 import ExamRuleModal from '../../components/ExamRuleModal';
 import { useNavigate, useLocation } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 import { FileEarmark, Download, Trash, PencilSquare, Plus, Eye, EyeSlash, ArrowLeftCircle, X, Paperclip, ArrowsFullscreen, JournalText } from 'react-bootstrap-icons';
 import toast from 'react-hot-toast';
+import { withBase } from '../../components/basePath';
 
 const host = `${process.env.REACT_APP_HOST}`
 
@@ -508,7 +509,7 @@ function AssignEdit() {
                   icon: "success"
               }).then(ok => {
                   if(ok)
-                      window.location.href = "/AssignList"
+                      window.location.href = withBase("/AssignList")
               });
             }else{
                 withReactContent(Swal).fire({
