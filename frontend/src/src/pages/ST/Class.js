@@ -3,7 +3,7 @@ import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import Navbar from '../../components/Navbar';
 import { useNavigate } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import Cookies from '../../components/cookies';
 import Shimmer from '../../components/Shimmer';
 const host = `${process.env.REACT_APP_HOST}`;
 

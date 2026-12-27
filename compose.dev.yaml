@@ -58,11 +58,11 @@ services:
       args:
         REACT_APP_HOST: ${REACT_API_HOST:-http://localhost:5000/api}
         REACT_APP_DEV: ${REACT_APP_DEV:-true}
-        REACT_APP_AUTH_URL: ${REACT_APP_AUTH_URL:-https://auth.cugrader.com/login}
+        REACT_APP_AUTH_URL: ${REACT_APP_AUTH_URL:-https://grader.sc.chula.ac.th/auth/login}
     environment:
       REACT_APP_HOST: ${REACT_API_HOST:-http://localhost:5000/api}
       REACT_APP_DEV: ${REACT_APP_DEV:-true}
-      REACT_APP_AUTH_URL: ${REACT_APP_AUTH_URL:-https://auth.cugrader.com/login}
+      REACT_APP_AUTH_URL: ${REACT_APP_AUTH_URL:-https://grader.sc.chula.ac.th/auth/login}
       PORT: 3000
       WATCHPACK_POLLING: "true"
       CHOKIDAR_USEPOLLING: "true"

@@ -51,6 +51,9 @@ app.config['JWT_COOKIE_CSRF_PROTECT'] = True
 app.config['JWT_SECRET_KEY'] = config['JWT_SECRET_KEY']
 app.config['JWT_COOKIE_SAMESITE'] = "None"
 app.config['JWT_COOKIE_SECURE'] = True
+# prod and test share one hostname behind the proxy, so their cookies are scoped by path
+app.config['JWT_ACCESS_COOKIE_PATH'] = config.get('JWT_ACCESS_COOKIE_PATH') or '/'
+app.config['JWT_ACCESS_CSRF_COOKIE_PATH'] = config.get('JWT_ACCESS_CSRF_COOKIE_PATH') or '/'
 
 app.config['MAX_CONTENT_LENGTH'] = 16 * 1024 * 1024
 

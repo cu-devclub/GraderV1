@@ -146,7 +146,7 @@ func handleGoogleCallback(c *gin.Context) {
 
 	frontendCallback := os.Getenv("FRONTEND_CALLBACK_URL")
 	if frontendCallback == "" {
-		frontendCallback = "https://sci.cugrader.com/callback"
+		frontendCallback = "https://grader.sc.chula.ac.th/callback"
 	}
 	c.Redirect(http.StatusTemporaryRedirect, fmt.Sprintf("%s?credential=%s", frontendCallback, encodedCiphertext))
 }

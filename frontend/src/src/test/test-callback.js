@@ -5,7 +5,7 @@ import React,{useEffect, useState} from 'react';
 import 'bootstrap/dist/css/bootstrap.min.css';
 import 'bootstrap/dist/js/bootstrap.bundle.min.js';
 import { useNavigate } from 'react-router-dom';
-import Cookies from 'js-cookie';
+import Cookies from '../components/cookies';
 
 function Callback() {
     const navigate = useNavigate();

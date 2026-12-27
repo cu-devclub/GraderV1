@@ -1,7 +1,8 @@
 import React from 'react'
 import { Link } from 'react-router-dom';
 import { useState, useRef, useEffect } from 'react';
-import Cookies from 'js-cookie';
+import Cookies from './cookies';
+import { withBase } from './basePath';
 
 function Navbar() {
         const handleButtonClick = () => {};
@@ -22,7 +23,7 @@ function Navbar() {
         };
 
         const handleLogout = async () => {
-          window.location.href = "/Logout"
+          window.location.href = withBase("/Logout")
         };
     
         useEffect(() => {
@@ -39,7 +40,7 @@ function Navbar() {
     <>
       <div style={{ position: 'fixed', top: 0, left: 0, right: 0, zIndex: 1020 }}>
          <nav className="navbar navbar-dark shadow justify-content-between px-3 py-2" style={{ background: 'linear-gradient(90deg, #0d6efd 0%, #0b5ed7 100%)', borderBottom: 'none' }}>
-          <a className="navbar-brand fw-bold text-white" href="/" style={{ marginLeft: '1rem', display: 'flex', alignItems: 'baseline' }}>
+          <a className="navbar-brand fw-bold text-white" href={withBase("/")} style={{ marginLeft: '1rem', display: 'flex', alignItems: 'baseline' }}>
             <span style={{ fontSize: '1.25rem', letterSpacing: '0.5px' }}>Grader</span>
             <span className="text-light ms-2 fw-normal" style={{ fontSize: "0.75rem", opacity: 0.8 }}>{version}</span>
           </a>
