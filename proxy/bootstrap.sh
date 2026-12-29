@@ -50,15 +50,23 @@ prune() {
 }
 
 apply_routes() {
-    local id
+    local id routes rules=edge files=("$CONF/routes.json")
+    if [ "${MONITORING_ENABLED:-false}" = true ]; then
+        files+=("$CONF/routes.monitoring.json")
+        rules=$'edge\nprometheus'
+    fi
+    routes=$(jq -cs 'add' "${files[@]}") || return 1
     jq -n --rawfile fn "$CONF/edge.lua" \
         '{plugins: {"serverless-pre-function": {phase: "rewrite", functions: [$fn]}}}' \
         | put /global_rules/edge || return 1
-    for id in $(jq -r 'keys[]' "$CONF/routes.json"); do
-        jq -c --arg id "$id" '.[$id]' "$CONF/routes.json" | put "/routes/$id" || return 1
+    if [ "$rules" != edge ]; then
+        echo '{"plugins": {"prometheus": {}}}' | put /global_rules/prometheus || return 1
+    fi
+    for id in $(jq -r 'keys[]' <<<"$routes"); do
+        jq -c --arg id "$id" '.[$id]' <<<"$routes" | put "/routes/$id" || return 1
     done
-    prune routes "$(jq -r 'keys[]' "$CONF/routes.json")" || return 1
-    prune global_rules edge || return 1
+    prune routes "$(jq -r 'keys[]' <<<"$routes")" || return 1
+    prune global_rules "$rules" || return 1
 }
 
 # true when the stored account belongs to the configured CA

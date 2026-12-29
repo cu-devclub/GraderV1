@@ -1,4 +1,11 @@
 services:
+  # no proxy in dev: Grafana is published directly (3000 belongs to the frontend)
+  grafana:
+    ports:
+      - "${GRAFANA_PORT:-3001}:3000"
+    environment:
+      GF_SERVER_ROOT_URL: http://localhost:${GRAFANA_PORT:-3001}/grafana/
+
   mysql:
     volumes:
       - ~/grader/test/db:/var/lib/mysql
@@ -14,6 +21,9 @@ services:
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-rootpassword}
       DB_NAME: ${DB_NAME:-grader_dev}
       FORCE_INIT: ${FORCE_INIT:-false}
+      MYSQLD_EXPORTER_USER: ${MYSQLD_EXPORTER_USER:-exporter}
+      MYSQLD_EXPORTER_PASSWORD: ${MYSQLD_EXPORTER_PASSWORD:-}
+      APP_DB_USER: ${DB_USER:-grader}
     restart: "no"
     depends_on:
       - mysql

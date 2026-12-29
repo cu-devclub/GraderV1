@@ -14,7 +14,7 @@ COPY --from=resty-acme /tmp/lua-resty-acme-0.16.0/lib/resty/acme /usr/local/apis
 COPY plugins/acme.lua /usr/local/apisix/apisix/plugins/acme.lua
 COPY plugins/LICENSE.apisix-plugin-acme /usr/local/apisix/apisix/plugins/LICENSE.apisix-plugin-acme
 COPY apisix/config.yaml /usr/local/apisix/conf/config.yaml
-COPY apisix/routes.json apisix/edge.lua /opt/grader/
+COPY apisix/routes.json apisix/routes.monitoring.json apisix/edge.lua /opt/grader/
 COPY bootstrap.sh entrypoint.sh /opt/grader/
 
 # the repo is edited on Windows

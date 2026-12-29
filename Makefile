@@ -1,4 +1,4 @@
-.PHONY: install-tools pre-commit pre-commit-install pre-commit-update compose-dev compose-prod compose-down build-runner
+.PHONY: install-tools pre-commit pre-commit-install pre-commit-update compose-dev compose-prod compose-dev-mon compose-prod-mon compose-down build-runner
 
 # Native Windows GNU Make defaults to cmd.exe; the recipes below use POSIX syntax.
 SHELL := bash
@@ -40,8 +40,16 @@ compose-prod: ## Build and start the stack in prod mode
 	docker compose -f compose.yaml -f compose.prod.yaml up -d --build
 	$(DONE)
 
+compose-dev-mon: build-runner ## Dev mode with monitoring (Grafana on :3001)
+	MONITORING_ENABLED=true docker compose -f compose.yaml -f compose.dev.yaml --profile monitoring up -d --build
+	$(DONE)
+
+compose-prod-mon: ## Prod mode with monitoring (Grafana under /grafana)
+	MONITORING_ENABLED=true docker compose -f compose.yaml -f compose.prod.yaml --profile monitoring up -d --build
+	$(DONE)
+
 compose-down: ## Stop the stack (dev or prod)
-	docker compose -f compose.yaml -f compose.dev.yaml -f compose.prod.yaml down
+	docker compose -f compose.yaml -f compose.dev.yaml -f compose.prod.yaml --profile monitoring down
 	$(DONE)
 
 compose-test: ## Run tests in the stack

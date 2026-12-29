@@ -1,0 +1,3 @@
+{
+  "grafana": {"uris": ["/grafana", "/grafana/*"], "enable_websocket": true, "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"grafana:3000": 1}}}
+}

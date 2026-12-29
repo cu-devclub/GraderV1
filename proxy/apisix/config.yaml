@@ -61,5 +61,14 @@ plugins:
   - response-rewrite
   - public-api
   - acme
+  # inactive until bootstrap.sh adds its global rule (MONITORING_ENABLED=true)
+  - prometheus
+# metrics for Prometheus, container networks only: never routed or published
+plugin_attr:
+  prometheus:
+    export_addr:
+      ip: 0.0.0.0
+      port: 9091
+
 # L4 proxying is not used
 stream_plugins: []

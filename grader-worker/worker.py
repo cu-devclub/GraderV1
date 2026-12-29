@@ -19,6 +19,8 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
+from prometheus_client import Counter, Gauge, Histogram, start_http_server
+
 log = logging.getLogger("grader-worker")
 
 MAX_ATTEMPTS = 3
@@ -35,6 +37,17 @@ RESERVED_NAMES = ("job.json", "result.json", SOURCE_NAME, SUBMISSION_NAME)
 DOCKER_INFRA_CODES = (125, 126, 127)
 # upload_time and submitted.Timestamp are naive Bangkok wall-clock time (no DST)
 BANGKOK = timezone(timedelta(hours=7))
+METRICS_PORT = 9308
+
+# graded/failed: score saved; skipped: no row or superseded; error: gave up after MAX_ATTEMPTS
+JOBS = Counter("grader_jobs_total", "Grading jobs finished, by outcome", ["outcome"])
+for _outcome in ("graded", "failed", "skipped", "error"):
+    JOBS.labels(_outcome)
+DURATION = Histogram("grader_job_duration_seconds", "Time spent on one grading attempt",
+                     buckets=(1, 2, 5, 10, 20, 30, 60, 90, 120, 180, 300))
+IN_FLIGHT = Gauge("grader_jobs_in_flight", "Deliveries being handled right now")
+RETRIES = Counter("grader_job_retries_total", "Messages republished for another attempt")
+DEAD_LETTERED = Counter("grader_job_dead_lettered_total", "Messages published to the DLQ")
 
 
 class BadMessage(ValueError):
@@ -401,9 +414,11 @@ def process_job(config, job):
     exists, stored = fetch_timestamp(config, job)
     if not exists:
         log.warning("no submitted row, skipping %s", label)
+        JOBS.labels("skipped").inc()
         return
     if is_superseded(stored, job["upload_time"]):
         log.info("superseded by a newer submission, skipping %s", label)
+        JOBS.labels("skipped").inc()
         return
 
     job_id = uuid.uuid4().hex
@@ -419,12 +434,15 @@ def process_job(config, job):
             reason = result["error"] if result else "no usable result"
             log.warning("grading failed %s job=%s: %r", label, job_id, (reason or "")[:300])
         save_score(config, job, score, status)
+        JOBS.labels(status).inc()
         log.info("done %s job=%s status=%s score=%s seconds=%.1f",
                  label, job_id, status, score, time.monotonic() - started)
     finally:
+        DURATION.observe(time.monotonic() - started)
         remove_job_dir(job_dir)
 
 
+@IN_FLIGHT.track_inprogress()
 def handle_delivery(config, body, attempt):
     """Run on a pool thread. Returns 'ack', 'retry' or 'dead'."""
     try:
@@ -442,6 +460,7 @@ def handle_delivery(config, body, attempt):
         # brief pause so a short DB/daemon outage does not burn every attempt at once
         time.sleep(5 * attempt)
         return "retry"
+    JOBS.labels("error").inc()
     try:
         save_score(config, job, 0.0, "failed")
     except Exception:
@@ -498,6 +517,7 @@ class Worker:
                     delivery_mode=2, content_type="application/json",
                     headers={**headers, ATTEMPT_HEADER: next_attempt}),
             )
+            (RETRIES if outcome == "retry" else DEAD_LETTERED).inc()
         channel.basic_ack(tag)
 
     def consume(self):
@@ -557,6 +577,10 @@ def main():
     worker = Worker(Config())
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
+    try:
+        start_http_server(METRICS_PORT)
+    except OSError as e:
+        log.warning("metrics server not started: %s", e)
     reap_orphans()
     ensure_image(worker.config.image, lambda: worker.stopping)
     # returns at once without consuming if a stop arrived while waiting

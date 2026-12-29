@@ -1,4 +1,9 @@
 services:
+  # served over TLS by the proxy (nothing published here)
+  grafana:
+    environment:
+      GF_SECURITY_COOKIE_SECURE: "true"
+
   proxy:
     build:
       context: ./proxy
@@ -13,6 +18,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:-}
       ACME_DIRECTORY_URL: ${ACME_DIRECTORY_URL:-https://acme-v02.api.letsencrypt.org/directory}
       ACME_CHECK_INTERVAL: ${ACME_CHECK_INTERVAL:-21600}
+      MONITORING_ENABLED: ${MONITORING_ENABLED:-false}
     depends_on:
       etcd:
         condition: service_healthy
@@ -114,6 +120,9 @@ services:
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       DB_NAME: ${DB_NAME:-grader_dev}
+      MYSQLD_EXPORTER_USER: ${MYSQLD_EXPORTER_USER:-exporter}
+      MYSQLD_EXPORTER_PASSWORD: ${MYSQLD_EXPORTER_PASSWORD:-}
+      APP_DB_USER: ${DB_USER:-grader}
     restart: "no"
     depends_on:
       - mysql

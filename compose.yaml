@@ -13,5 +13,111 @@ services:
     networks:
       - grader-network
 
+  # ---------- Monitoring: off unless the "monitoring" profile is enabled ----------
+  # Internal only; in prod Grafana is reached through the proxy under /grafana.
+  prometheus:
+    image: prom/prometheus:v3.13.7
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 384m
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_RETENTION:-15d}
+    volumes:
+      - ./deploy/monitoring/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - promdata:/prometheus
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  grafana:
+    image: grafana/grafana:12.4.18
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 256m
+    # an empty password would silently leave the public default admin/admin
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        [ -n "$$GF_SECURITY_ADMIN_PASSWORD" ] || { echo "GRAFANA_ADMIN_PASSWORD is required" >&2; exit 1; }
+        exec /run.sh
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}
+      GF_SERVER_ROOT_URL: "%(protocol)s://%(domain)s/grafana/"
+      GF_SERVER_DOMAIN: ${DOMAIN_NAME:-grader.sc.chula.ac.th}
+      GF_SERVER_SERVE_FROM_SUB_PATH: "true"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+      GF_PLUGINS_PREINSTALL_DISABLED: "true"
+    volumes:
+      - ./deploy/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./deploy/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+      - grafanadata:/var/lib/grafana
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  cadvisor:
+    image: gcr.io/cadvisor/cadvisor:v0.55.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 160m
+    command:
+      - --docker_only=true
+      - --disable_metrics=advtcp,cpu_topology,cpuset,disk,hugetlb,memory_numa,percpu,process,referenced_memory,resctrl,sched,tcp,udp
+      - --housekeeping_interval=15s
+      - --store_container_labels=false
+      - --whitelisted_container_labels=com.docker.compose.service,com.docker.compose.project
+    volumes:
+      - /:/rootfs:ro
+      - /var/run:/var/run:ro
+      - /sys:/sys:ro
+      - /var/lib/docker:/var/lib/docker:ro
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  node-exporter:
+    image: prom/node-exporter:v1.12.1
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 64m
+    command:
+      - --path.rootfs=/host
+    volumes:
+      - /:/host:ro
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # the MySQL user is created by db-migrator when MYSQLD_EXPORTER_PASSWORD is set
+  mysqld-exporter:
+    image: prom/mysqld-exporter:v0.19.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 64m
+    # DATA_SOURCE_NAME was removed in 0.15: address and user are flags, the password is env
+    command:
+      - --mysqld.address=mysql:3306
+      - --mysqld.username=${MYSQLD_EXPORTER_USER:-exporter}
+    environment:
+      MYSQLD_EXPORTER_PASSWORD: ${MYSQLD_EXPORTER_PASSWORD:-}
+    depends_on:
+      - mysql
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
 networks:
   grader-network:
+
+volumes:
+  promdata:
+  grafanadata:
