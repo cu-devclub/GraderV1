@@ -13,6 +13,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
 	"github.com/joho/godotenv"
+	"github.com/prometheus/client_golang/prometheus/promhttp"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
 )
@@ -53,6 +54,7 @@ func init() {
 
 func main() {
 	r := gin.Default()
+	initTracing(r)
 
 	store := cookie.NewStore([]byte(os.Getenv("COOKIE_SECRET")))
 	r.Use(sessions.Sessions("mysession", store))
@@ -61,7 +63,18 @@ func main() {
 	r.GET("/login", handleGoogleLogin)
 	r.GET("/callback", handleGoogleCallback)
 
+	go serveMetrics()
+
 	r.Run(":5050")
+}
+
+// serveMetrics listens on an internal-only port, so /metrics is not reachable through the proxy.
+func serveMetrics() {
+	mux := http.NewServeMux()
+	mux.Handle("/metrics", promhttp.Handler())
+	if err := http.ListenAndServe(":2112", mux); err != nil {
+		log.Println("Metrics server stopped:", err)
+	}
 }
 
 func handleGoogleLogin(c *gin.Context) {

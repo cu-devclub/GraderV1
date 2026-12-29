@@ -1,4 +1,18 @@
+# tracing settings shared by the instrumented services (anchors do not cross compose files,
+# so compose.prod.yaml and compose.dev.yaml each define it)
+x-otel: &otel
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_SAMPLE_RATIO: ${OTEL_SAMPLE_RATIO:-1.0}
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=${DEPLOY_ENV:-prod}
+
 services:
+  # served over TLS by the proxy (nothing published here)
+  grafana:
+    environment:
+      GF_SECURITY_COOKIE_SECURE: "true"
+
   proxy:
     build:
       context: ./proxy
@@ -13,6 +27,7 @@ services:
       ACME_EMAIL: ${ACME_EMAIL:-}
       ACME_DIRECTORY_URL: ${ACME_DIRECTORY_URL:-https://acme-v02.api.letsencrypt.org/directory}
       ACME_CHECK_INTERVAL: ${ACME_CHECK_INTERVAL:-21600}
+      MONITORING_ENABLED: ${MONITORING_ENABLED:-false}
     depends_on:
       etcd:
         condition: service_healthy
@@ -54,6 +69,8 @@ services:
     depends_on:
       - mysql
     environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: grader-backend
       JWT_SECRET_KEY: ${JWT_SECRET_KEY}
       PORT: "5000"
       HOST: "0.0.0.0"
@@ -94,6 +111,8 @@ services:
     container_name: auth
     restart: unless-stopped
     environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: grader-auth
       COOKIE_SECRET: ${SESSION_COOKIE_SECRET_KEY:-${COOKIE_SECRET}}
       PUBKEY: ${AUTHEN_RSA_PUBLIC_KEY:-${PUBKEY}}
       FRONTEND_CALLBACK_URL: ${FRONTEND_CALLBACK_URL:-https://${DOMAIN_NAME:-grader.sc.chula.ac.th}/callback}
@@ -114,6 +133,9 @@ services:
       DB_USER: root
       DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
       DB_NAME: ${DB_NAME:-grader_dev}
+      MYSQLD_EXPORTER_USER: ${MYSQLD_EXPORTER_USER:-exporter}
+      MYSQLD_EXPORTER_PASSWORD: ${MYSQLD_EXPORTER_PASSWORD:-}
+      APP_DB_USER: ${DB_USER:-grader}
     restart: "no"
     depends_on:
       - mysql
@@ -189,6 +211,8 @@ services:
     # let an in-flight grading job (GRADER_TIMEOUT 120s) finish before SIGKILL
     stop_grace_period: 150s
     environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: grader-worker
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
       RABBITMQ_QUEUE: grading
       GRADER_CONCURRENCY: ${GRADER_CONCURRENCY:-4}

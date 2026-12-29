@@ -9,12 +9,17 @@ from flask_cors import CORS
 from flask import app, Flask, Response, g, send_from_directory, jsonify, request
 from flask_jwt_extended import JWTManager, verify_jwt_in_request, get_jwt_identity, jwt_required
 
+# Metrics
+from prometheus_client import start_http_server
+from prometheus_flask_exporter import PrometheusMetrics
+
 # Google
 # from function.google import secret_key
 
 from function.db import get_db, get_dbdict
 from function.loadconfig import config, UPLOAD_FOLDER, isDev
 from function.publish_job import start_orphan_sweep
+from function.tracing import init_tracing
 
 
 # list route file
@@ -36,6 +41,13 @@ for i in list_route:
 
 # init api server
 app = Flask(__name__)
+
+# path=None: never add /metrics to the public app, it is served on its own port below.
+# Grouped by url_rule so that probing random paths cannot create unbounded label values.
+PrometheusMetrics(app, path=None, group_by='url_rule')
+
+# no-op unless OTEL_ENABLED=true
+init_tracing(app)
 
 
 
@@ -177,6 +189,23 @@ app.logger.setLevel(logging.INFO)
 
 # re-enqueue submissions that never got graded (background thread, `flask run` skips __main__)
 start_orphan_sweep()
+
+# Prometheus exposition on an internal-only port (not routed by the proxy)
+def start_metrics_server():
+    if os.environ.get('METRICS_ENABLED', 'true').lower() != 'true':
+        return
+    # with the debug reloader this module is also loaded by the watcher process, which
+    # serves no requests: only the serving child may take the port
+    debug = os.environ.get('FLASK_DEBUG', '').lower() not in ('', '0', 'false', 'no')
+    reloader = debug or (__name__ == "__main__" and isDev)
+    if reloader and os.environ.get('WERKZEUG_RUN_MAIN') != 'true':
+        return
+    try:
+        start_http_server(9090)
+    except OSError as e:
+        app.logger.warning(f"Metrics server not started: {e}")
+
+start_metrics_server()
 
 # start api server
 if __name__ == "__main__":

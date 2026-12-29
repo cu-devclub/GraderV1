@@ -18,6 +18,10 @@ return function()
         { [[/(wp-admin|wp-login\.php|xmlrpc\.php)]], "joi", 444 },
         { [[/(phpmyadmin|myadmin|pma|dbadmin)]], "joi", 403 },
     }
+    -- Grafana loads its translations and asset manifests as .json
+    if ngx.re.find(uri, [[^/grafana/public/.*\.json$]], "jo") then
+        return
+    end
     for _, rule in ipairs(rules) do
         if ngx.re.find(uri, rule[1], rule[2]) then
             return ngx.exit(rule[3])

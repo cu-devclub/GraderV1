@@ -1,8 +1,8 @@
 {
   "acme-challenge": {"uris": ["/.well-known/acme-challenge/*"], "priority": 100, "vars": [["scheme", "==", "http"]], "plugins": {"public-api": {}}},
-  "api": {"uris": ["/api", "/api/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"backend:5000": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/api/?(.*)$", "/$1"]}}},
-  "auth": {"uris": ["/auth", "/auth/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"auth:5050": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/auth/?(.*)$", "/$1"]}}},
-  "test-api": {"uris": ["/test/api", "/test/api/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"backend-test:5000": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/test/api/?(.*)$", "/$1"]}}},
+  "api": {"uris": ["/api", "/api/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"backend:5000": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/api/?(.*)$", "/$1"], "headers": {"remove": ["traceparent", "tracestate"]}}}},
+  "auth": {"uris": ["/auth", "/auth/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"auth:5050": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/auth/?(.*)$", "/$1"], "headers": {"remove": ["traceparent", "tracestate"]}}}},
+  "test-api": {"uris": ["/test/api", "/test/api/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"backend-test:5000": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/test/api/?(.*)$", "/$1"], "headers": {"remove": ["traceparent", "tracestate"]}}}},
   "test-frontend": {"uris": ["/test", "/test/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"frontend-test:80": 1}}, "plugins": {"proxy-rewrite": {"regex_uri": ["^/test/?(.*)$", "/$1"]}}},
   "frontend": {"uris": ["/*"], "upstream": {"type": "roundrobin", "pass_host": "pass", "nodes": {"frontend:80": 1}}, "plugins": {"response-rewrite": {"headers": {"set": {"Strict-Transport-Security": "max-age=31536000; includeSubDomains", "X-Content-Type-Options": "nosniff", "X-Frame-Options": "DENY", "Referrer-Policy": "strict-origin-when-cross-origin"}}}}}
 }

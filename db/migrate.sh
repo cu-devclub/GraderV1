@@ -38,4 +38,23 @@ for migration in /app/migrations/*.sql; do
   mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" < "$migration"
 done
 
+# read-only user for mysqld-exporter. Never fatal: grading must not depend on monitoring
+if [ -n "${MYSQLD_EXPORTER_PASSWORD:-}" ]; then
+  EXPORTER_USER="${MYSQLD_EXPORTER_USER:-exporter}"
+  if [[ ! $EXPORTER_USER =~ ^[A-Za-z0-9_-]+$ || ! $MYSQLD_EXPORTER_PASSWORD =~ ^[A-Za-z0-9_-]+$ ]]; then
+    echo "==> [db-migrator] WARNING: MYSQLD_EXPORTER_USER/PASSWORD must be A-Z a-z 0-9 _ -, monitoring user skipped"
+  elif [ "$EXPORTER_USER" = root ] || [ "$EXPORTER_USER" = "${APP_DB_USER:-grader}" ]; then
+    echo "==> [db-migrator] WARNING: MYSQLD_EXPORTER_USER must be a dedicated user, monitoring user skipped"
+  else
+    echo "==> [db-migrator] Ensuring monitoring user '${EXPORTER_USER}'..."
+    # through stdin: the password must not show up in the process list
+    mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" <<SQL || echo "==> [db-migrator] WARNING: monitoring user setup failed"
+CREATE USER IF NOT EXISTS '${EXPORTER_USER}'@'%' IDENTIFIED BY '${MYSQLD_EXPORTER_PASSWORD}' WITH MAX_USER_CONNECTIONS 3;
+ALTER USER '${EXPORTER_USER}'@'%' IDENTIFIED BY '${MYSQLD_EXPORTER_PASSWORD}';
+GRANT PROCESS, REPLICATION CLIENT ON *.* TO '${EXPORTER_USER}'@'%';
+GRANT SELECT ON performance_schema.* TO '${EXPORTER_USER}'@'%';
+SQL
+  fi
+fi
+
 echo "==> [db-migrator] Migration finished."

@@ -9,6 +9,7 @@ import pytz
 
 from function.db import get_puredb
 from function.loadconfig import config
+from function.tracing import inject_traceparent
 
 BANGKOK = pytz.timezone('Asia/Bangkok')
 ORPHAN_AFTER = timedelta(minutes=10)
@@ -41,7 +42,7 @@ def publish_grading_job(message: dict):
     if not url:
         raise RuntimeError("RABBITMQ_URL is not configured")
     queue = config.get("RABBITMQ_QUEUE") or "grading"
-    body = json.dumps(message).encode("utf-8")
+    body = json.dumps(inject_traceparent(message)).encode("utf-8")
 
     params = pika.URLParameters(url)
     # this runs inside the upload request, so do not hang on an unreachable or blocked broker
