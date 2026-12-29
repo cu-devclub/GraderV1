@@ -23,6 +23,8 @@ services:
       PRIKEY: ${ASSIGNMENT_RSA_PRIVATE_KEY:-${PRIKEY}}
       PYTHONUNBUFFERED: "1"
       TZ: Asia/Bangkok
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-grading-test}
     networks:
       - grader-network
     labels:
@@ -38,3 +40,40 @@ services:
       - grader-network
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
+
+  grader-worker-test:
+    image: ghcr.io/cu-devclub/graderv1:grader-worker-testing
+    container_name: grader-worker-test
+    restart: unless-stopped
+    stop_grace_period: 150s
+    environment:
+      OTEL_ENABLED: "false"
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
+      RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-grading-test}
+      GRADER_CONCURRENCY: ${GRADER_CONCURRENCY_TEST:-1}
+      GRADER_IMAGE: ${GRADER_IMAGE_TEST:-ghcr.io/cu-devclub/graderv1:grader-runner-testing}
+      GRADER_MEM: ${GRADER_MEM:-1g}
+      GRADER_CPUS: ${GRADER_CPUS:-1}
+      GRADER_PIDS: ${GRADER_PIDS:-256}
+      GRADER_TIMEOUT: ${GRADER_TIMEOUT:-120}
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      # host path of /jobs: the daemon resolves bind sources on the host, not in this container
+      HOST_JOBS_PATH: ${HOST_JOBS_PATH_TEST:-${HOME}/grader/jobs-test}
+      DBHOST: mysql
+      DBUSER: ${DB_USER:-grader}
+      DBPASS: ${DB_PASSWORD:-graderpassword}
+      DBNAME: ${DB_NAME:-grader_test}
+      PYTHONUNBUFFERED: "1"
+      TZ: Asia/Bangkok
+    volumes:
+      - ${HOST_FILES_PATH_TEST:-~/grader/files-test}:/files:ro
+      - ${HOST_JOBS_PATH_TEST:-${HOME}/grader/jobs-test}:/jobs
+    networks:
+      - grader-network
+      - docker-api
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
+networks:
+  docker-api:
+    internal: true
