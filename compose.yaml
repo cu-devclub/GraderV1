@@ -77,6 +77,93 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=false"
 
+  # log store: Alloy ships container stdout to it, Grafana queries it (nothing published)
+  loki:
+    image: grafana/loki:3.7.11
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 256m
+    command:
+      - -config.file=/etc/loki/loki.yaml
+      - -config.expand-env=true
+    environment:
+      LOKI_RETENTION: ${LOKI_RETENTION:-168h}
+      GOMEMLIMIT: 200MiB
+    volumes:
+      - ./deploy/monitoring/loki/loki.yaml:/etc/loki/loki.yaml:ro
+      - lokidata:/loki
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # log collector: reads this project's container logs through logging-docker-proxy
+  alloy:
+    image: grafana/alloy:v1.23.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 128m
+    command:
+      - run
+      - --server.http.listen-addr=0.0.0.0:12345
+      - --storage.path=/var/lib/alloy/data
+      - --disable-reporting
+      - /etc/alloy/config.alloy
+    environment:
+      DOCKER_HOST: tcp://logging-docker-proxy:2375
+      COMPOSE_PROJECT_NAME: ${COMPOSE_PROJECT_NAME}
+      GOMEMLIMIT: 100MiB
+    volumes:
+      - ./deploy/monitoring/alloy/config.alloy:/etc/alloy/config.alloy:ro
+      # read positions, so a restart does not ship the same lines again
+      - alloydata:/var/lib/alloy/data
+    depends_on:
+      - loki
+      - logging-docker-proxy
+    networks:
+      - grader-network
+      - logging-api
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # GET-only Docker API for Alloy, separate from the grader-worker's proxy (which can POST).
+  # NETWORKS is needed by Alloy's container discovery.
+  logging-docker-proxy:
+    image: tecnativa/docker-socket-proxy:v0.5.0
+    profiles: ["monitoring"]
+    restart: unless-stopped
+    mem_limit: 32m
+    environment:
+      CONTAINERS: 1
+      NETWORKS: 1
+      PING: 1
+      VERSION: 1
+      POST: 0
+      AUTH: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      EVENTS: 0
+      EXEC: 0
+      IMAGES: 0
+      INFO: 0
+      NODES: 0
+      PLUGINS: 0
+      SECRETS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
+      VOLUMES: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - logging-api
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
   cadvisor:
     image: gcr.io/cadvisor/cadvisor:v0.55.1
     profiles: ["monitoring"]
@@ -133,8 +220,13 @@ services:
 
 networks:
   grader-network:
+  # only alloy may talk to the log collector's Docker socket proxy
+  logging-api:
+    internal: true
 
 volumes:
   promdata:
   grafanadata:
   tempodata:
+  lokidata:
+  alloydata:

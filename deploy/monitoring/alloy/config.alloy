@@ -1,0 +1,74 @@
+// Ships the stdout/stderr of this compose project's containers to Loki, through a
+// read-only Docker API proxy. Other containers on the host (including grading
+// sandboxes, which are not compose services) are not collected.
+
+discovery.docker "containers" {
+	host             = sys.env("DOCKER_HOST")
+	refresh_interval = "15s"
+
+	filter {
+		name   = "label"
+		values = ["com.docker.compose.project=" + sys.env("COMPOSE_PROJECT_NAME")]
+	}
+}
+
+discovery.relabel "containers" {
+	targets = discovery.docker.containers.targets
+
+	// the log pipeline itself (feedback loops) and cadvisor are too noisy
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		regex         = "loki|alloy|logging-docker-proxy|cadvisor"
+		action        = "drop"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_name"]
+		regex         = "/(.*)"
+		target_label  = "container"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+		target_label  = "compose_service"
+	}
+
+	rule {
+		source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+		target_label  = "compose_project"
+	}
+
+	// service_name matches the OTel service.name of the traced services (trace -> logs link)
+	rule {
+		source_labels = ["compose_service"]
+		target_label  = "service_name"
+	}
+
+	rule {
+		source_labels = ["compose_service"]
+		regex         = "(backend|auth)"
+		replacement   = "grader-$1"
+		target_label  = "service_name"
+	}
+}
+
+loki.source.docker "containers" {
+	host             = sys.env("DOCKER_HOST")
+	targets          = discovery.relabel.containers.output
+	refresh_interval = "15s"
+	forward_to       = [loki.process.containers.receiver]
+}
+
+loki.process "containers" {
+	// Loki rejects entries older than 7 days, drop them here instead of retrying history
+	stage.drop {
+		older_than = "167h"
+	}
+	forward_to = [loki.write.default.receiver]
+}
+
+loki.write "default" {
+	endpoint {
+		url = "http://loki:3100/loki/api/v1/push"
+	}
+}
