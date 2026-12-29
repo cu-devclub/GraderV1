@@ -6,14 +6,15 @@ from importlib import import_module
 
 # Flask
 from flask_cors import CORS
-from flask import app, Flask, Response, g, send_from_directory, send_file, jsonify, request
-from flask_jwt_extended import JWTManager, verify_jwt_in_request, get_jwt_identity
+from flask import app, Flask, Response, g, send_from_directory, jsonify, request
+from flask_jwt_extended import JWTManager, verify_jwt_in_request, get_jwt_identity, jwt_required
 
 # Google
 # from function.google import secret_key
 
 from function.db import get_db, get_dbdict
 from function.loadconfig import config, UPLOAD_FOLDER, isDev
+from function.publish_job import start_orphan_sweep
 
 
 # list route file
@@ -41,7 +42,10 @@ app = Flask(__name__)
 if not isDev:
     CORS(app, supports_credentials=True, resources={r"/*": {"origins": config['DOMAIN']}})
 else: 
-    CORS(app, supports_credentials=True)
+    CORS(app, supports_credentials=True, resources={r"/*": {"origins": [
+        "http://localhost:3000", "http://127.0.0.1:3000",
+        "http://localhost:5173", "http://127.0.0.1:5173",
+    ]}})
 
 os.environ["OAUTHLIB_INSECURE_TRANSPORT"] = "1" if isDev else "0" # to allow Http traffic for local dev
 
@@ -80,6 +84,7 @@ def before_request():
     except Exception:
         email = "Unauthenticated"
         
+    # X-Real-IP is client-controllable unless the request came through the proxy, which overwrites it
     real_ip = request.headers.get('X-Real-IP', request.remote_addr)
     if request.method != 'OPTIONS':
         app.logger.info(f"User: {email} | IP: {real_ip} | Method: {request.method} | Path: {request.path}")
@@ -95,19 +100,29 @@ def teardown_request(exception=None):
     if dbdict is not None:
         dbdict.close()
 
+def is_unsafe_filename(filename):
+    return '/' in filename or '\\' in filename or '..' in filename
+
+# loaded by <img> tags: the browser sends the JWT cookie, and GET needs no CSRF token
 @app.route('/Thumbnail/<filename>')
+@jwt_required()
 def get_image_thumbnail(filename):
-    filepath = os.path.join(UPLOAD_FOLDER, 'Thumbnail', filename)
-    return send_from_directory(os.path.dirname(filepath), os.path.basename(filepath))
+    if is_unsafe_filename(filename):
+        return "Invalid file name", 400
+    return send_from_directory(os.path.join(UPLOAD_FOLDER, 'Thumbnail'), filename)
 
 @app.route("/image/<filename>", methods=["GET"])
+@jwt_required()
 def get_image(filename):
+    if is_unsafe_filename(filename):
+        return "Invalid file name", 400
+
     image_extensions = {'png', 'jpg', 'jpeg', 'gif'}
     file_extension = filename.split('.')[-1]
     
     # Check if the file extension is in the set of allowed image extensions
     if file_extension.lower() in image_extensions:
-        return send_file(os.path.join(UPLOAD_FOLDER, 'Thumbnail', filename), mimetype=f"image/{file_extension}")
+        return send_from_directory(os.path.join(UPLOAD_FOLDER, 'Thumbnail'), filename, mimetype=f"image/{file_extension}")
     else:
         return "Invalid image file format", 400  # Return a 400 Bad Request status for invalid image formats
 
@@ -116,21 +131,21 @@ def custom_unauthorized_response(callback):
     return jsonify({
         'success': False,
         'msg':"Unauthorized."
-    })
+    }), 401
 
 @jwt.invalid_token_loader
 def custom_invalid_token_response(callback):
     return jsonify({
         'success': False,
         'msg':"Invalid token."
-    })
+    }), 401
 
 @jwt.expired_token_loader
 def custom_expired_token_response(jwt_header, jwt_payload):
     return jsonify({
         'success': False,
         'msg': "Expired token."
-    })
+    }), 401
 
 mount_info = []
 
@@ -150,7 +165,7 @@ for i in gbl['list_route']:
 @app.errorhandler(Exception)
 def handle_exception(e):
     app.logger.error(f"Unhandled Exception: {e}", exc_info=True)
-    return jsonify(success=False, msg="Internal Server Error", error=str(e)), 500
+    return jsonify(success=False, msg="Internal Server Error", error="Internal server error"), 500
 
 print(tabulate(mount_info, headers=['Route', 'Method', "Path"]))
 
@@ -159,6 +174,9 @@ log = logging.getLogger('werkzeug')
 log.setLevel(logging.ERROR)
 
 app.logger.setLevel(logging.INFO)
+
+# re-enqueue submissions that never got graded (background thread, `flask run` skips __main__)
+start_orphan_sweep()
 
 # start api server
 if __name__ == "__main__":

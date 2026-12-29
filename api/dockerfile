@@ -10,6 +10,13 @@ RUN pip install --upgrade setuptools && pip install -r requirements.txt
 
 COPY src/. .
 
+# run as non-root; only the upload volume needs to be writable
+RUN useradd --system --create-home --uid 10001 grader \
+    && mkdir -p /files/UploadFile \
+    && chown -R grader:grader /files
+
 EXPOSE 5000
+
+USER grader
 
 CMD [ "python", "-m" , "flask", "run", "--host=0.0.0.0"]

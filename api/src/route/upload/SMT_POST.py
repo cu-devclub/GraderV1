@@ -9,8 +9,7 @@ from function.db import get_db
 from function.isIPYNB import isIPYNB
 from function.loadconfig import UPLOAD_FOLDER, config
 from function.isLock import isLock
-from function.gradeInBackground import gradeInBackground
-from function.loadconfig import executor
+from function.publish_job import build_grading_message, publish_grading_job
 from function.isAccess import isAccess
 
 from cryptography.hazmat.primitives.asymmetric import padding
@@ -142,7 +141,6 @@ def main():
         CSYID = result[2]
         Source = result[3]
         MaxScore = result[4]
-        Qinfo = None if result[6] is None else json.loads(result[6])
 
         # Query to select additional files (addfile) paths related to LID
         select_query = "SELECT Path FROM addfile WHERE LID = %s"
@@ -272,20 +270,26 @@ def main():
             conn.commit()
             
         upsert_query = """
-            INSERT INTO submitted (UID, LID, QID, SummitedFile, Score, Timestamp, CSYID, OriginalName)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            INSERT INTO submitted (UID, LID, QID, SummitedFile, Score, Timestamp, CSYID, OriginalName, status)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON DUPLICATE KEY UPDATE
                 SummitedFile = VALUES(SummitedFile),
                 Score = VALUES(Score),
                 Timestamp = VALUES(Timestamp),
-                OriginalName = VALUES(OriginalName)
+                OriginalName = VALUES(OriginalName),
+                status = VALUES(status)
         """
 
         # Execute the query with the provided values
-        cursor.execute(upsert_query, (UID, LID, QID, filepath, None, upload_time, CSYID, OriginalFileName))
+        cursor.execute(upsert_query, (UID, LID, QID, filepath, None, upload_time, CSYID, OriginalFileName, 'grading'))
         conn.commit()
         
-        executor.submit(gradeInBackground, Source, addfiles, filepath, QID, MaxScore, UID, LID, upload_time, CSYID, OriginalFileName, Qinfo)
+        try:
+            publish_grading_job(build_grading_message(
+                UID, LID, QID, CSYID, Source, filepath, addfiles, MaxScore, upload_time, OriginalFileName))
+        except Exception as e:
+            # the row is saved as 'grading', the orphan sweep will re-enqueue it
+            print(f"Failed to enqueue grading job UID: {UID}, LID: {LID}, QID: {QID}: {type(e).__name__}", flush=True)
 
         return jsonify({
             'success': True,

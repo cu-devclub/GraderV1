@@ -5,6 +5,7 @@ from function.db import get_db
 from function.loadconfig import UPLOAD_FOLDER
 from function.isCET import isCET
 from function.regrade import regrade
+from function.safe_filename import safe_component, is_safe_component, within
 
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
@@ -36,6 +37,20 @@ def main():
             'data': {}
         }), 200
 
+    if not (str(form.get("CSYID")).isdigit() and str(form.get("LID")).isdigit()):
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
+    if any(not is_safe_component(f.filename) for f in request.files.values()):
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
     try:
         LID = form.get('LID')
         if len(request.files) < 1:
@@ -56,9 +71,16 @@ def main():
             os.makedirs(AddDirec)
 
         for f in files:
-            AddPath = os.path.join(AddDirec, f.filename)
+            filename = safe_component(f.filename)
+            AddPath = os.path.join(AddDirec, filename)
+            if not within(AddDirec, AddPath):
+                return jsonify({
+                    'success': False,
+                    'msg': 'Invalid file name.',
+                    'data': {}
+                }), 400
 
-            if f.filename not in dbFiles:
+            if filename not in dbFiles:
                 addFile = "INSERT INTO addfile (LID, Path, CSYID) VALUES (%s, %s, %s)"
                 cursor.execute(addFile, (LID, AddPath, CSYID))
                 conn.commit()

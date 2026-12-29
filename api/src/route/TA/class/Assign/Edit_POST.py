@@ -11,6 +11,7 @@ from function.loadconfig import UPLOAD_FOLDER
 from function.isCET import isCET
 import function.grader as grader
 from function.regrade import regrade
+from function.safe_filename import safe_component, is_safe_component, within
 
 gmt_timezone = pytz.timezone('Asia/Bangkok')
 
@@ -34,11 +35,11 @@ def update_database(conn, cursor, questions, qnum, source_files, release_files, 
         release_path = None
         
         if str(i) in source_files:
-            source_filename = f"Source_{i}_" + source_files[str(i)].filename
+            source_filename = f"Source_{i}_{safe_component(source_files[str(i)].filename)}"
             source_path = os.path.join(base_path, source_filename)
         
         if str(i) in release_files:
-            release_filename = f"Release_{i}_" + release_files[str(i)].filename
+            release_filename = f"Release_{i}_{safe_component(release_files[str(i)].filename)}"
             release_path = os.path.join(base_path, release_filename)
         
         if i < existing_qnum:
@@ -203,6 +204,20 @@ def main():
             'data': {}
         }), 200
 
+    if not (str(form.get("CSYID")).isdigit() and str(form.get("LID")).isdigit()):
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
+    if any(not is_safe_component(f.filename) for f in request.files.values()):
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
     try:
         Source_files = {k.replace("Source", ""):v for k, v in request.files.items() if k.startswith("Source")}
         Release_files = {k.replace("Release", ""):v for k, v in request.files.items() if k.startswith("Release")}
@@ -211,6 +226,17 @@ def main():
         # Path = <CSYID>/<LID>/(Addi)
         # Path = <CSYID>/<LID>/Source_(index)_(Source)
         # Path = <CSYID>/<LID>/Release_(index)_(Release)
+
+        # check every target path before any DB write or file removal
+        base_path = os.path.join(UPLOAD_FOLDER, str(form["CSYID"]), str(form["LID"]))
+        for prefix, files in (("Source", Source_files), ("Release", Release_files)):
+            for i, f in files.items():
+                if not within(base_path, os.path.join(base_path, f"{prefix}_{i}_{safe_component(f.filename)}")):
+                    return jsonify({
+                        'success': False,
+                        'msg': 'Invalid file name.',
+                        'data': {}
+                    }), 400
         
         seleted = [GetGID(conn, cursor, i, form["CSYID"]) if (form["IsGroup"] == 'true') else GetCID(conn, cursor, i, form["CSYID"]) for i in form["Selected"].split(",")]
 
@@ -292,7 +318,7 @@ def main():
 
         Question = json.loads(request.form.get('Question'))
 
-        update_database(conn, cursor, Question, int(form["QNum"]), Source_files, Release_files, str(LID), os.path.join(UPLOAD_FOLDER, str(form["CSYID"]), str(LID)), form["CSYID"])
+        update_database(conn, cursor, Question, int(form["QNum"]), Source_files, Release_files, str(LID), base_path, form["CSYID"])
         
         return jsonify({
             'success': True,

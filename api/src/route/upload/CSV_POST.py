@@ -8,6 +8,7 @@ from function.isCSV import isCSV
 from function.loadconfig import UPLOAD_FOLDER
 from function.AddUserGrader import AddUserGrader
 from function.isCET import isCET
+from function.safe_filename import safe_component, is_safe_component, within
 
 from flask_jwt_extended import jwt_required, get_jwt_identity
 
@@ -29,16 +30,28 @@ def main():
     if not CSYID or not Email or not uploaded_CSV:
         return jsonify({'success': False, 'msg': 'Missing data'})
 
+    if not str(CSYID).isdigit():
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
     # Check path and save the uploaded file
     csvdirec = os.path.join(UPLOAD_FOLDER, 'CSV')
     if not os.path.exists(csvdirec):
         os.makedirs(csvdirec)
 
-    filename = uploaded_CSV.filename
+    if not is_safe_component(uploaded_CSV.filename):
+        return jsonify({'success': False, 'msg': 'Invalid file name.', 'data': {}}), 400
+
+    filename = safe_component(uploaded_CSV.filename)
     if not isCSV(filename):
         return jsonify({"message": "upload file must be .CSV"}), 500 
 
     filepath = os.path.join(csvdirec, f"{CSYID}.csv")
+    if not within(csvdirec, filepath):
+        return jsonify({'success': False, 'msg': 'Invalid file name.', 'data': {}}), 400
     try:
         uploaded_CSV.save(filepath)
     except Exception as e:

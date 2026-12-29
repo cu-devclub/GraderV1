@@ -116,6 +116,37 @@ function Sentin() {
     }
   };
 
+  // poll opened students while any of their submissions is still in the grading queue
+  const gradingUIDs = Object.keys(studentSMT)
+    .filter(uid => openDropdown[uid] && Array.isArray(studentSMT[uid]) && studentSMT[uid].some(smt => smt.status === 'grading'))
+    .join(',');
+
+  useEffect(() => {
+    if (!gradingUIDs) return;
+    const interval = setInterval(() => {
+      gradingUIDs.split(',').forEach(async (uid) => {
+        try {
+          const response = await fetch(`${host}/TA/student/score?UID=${uid}&LID=${LID}`, {
+            method: "GET",
+            credentials: "include",
+            headers: {
+              "Content-type": "application/json; charset=UTF-8",
+              "Access-Control-Allow-Origin": "*",
+              "X-CSRF-TOKEN": Cookies.get("csrf_token")
+            }
+          });
+          const data = await response.json();
+          if (data.success) {
+            setStudentSMT((prev) => ({ ...prev, [uid]: data.data.SMT || data.data }));
+          }
+        } catch (error) {
+          console.error('Error fetching student score:', error);
+        }
+      });
+    }, 3000);
+    return () => clearInterval(interval);
+  }, [gradingUIDs, LID]);
+
   const loadSub = async (SID) => {
     fetch(`${process.env.REACT_APP_HOST}/TA/class/Assign/downloadSub`, {
       method: 'POST',
@@ -329,7 +360,17 @@ function Sentin() {
                                           Q{smtIndex + 1}: {smt["Time"]}
                                         </div>
                                         <div className='col-2'>
-                                          {smt["Score"]}/{smt["MaxScore"]}
+                                          {smt["status"] === 'grading' ? (
+                                            <span className="badge bg-secondary" role="status">
+                                              <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />
+                                              Grading...
+                                            </span>
+                                          ) : (
+                                            <>
+                                              {smt["Score"]}/{smt["MaxScore"]}
+                                              {smt["status"] === 'failed' && <span className="badge bg-danger ms-2">Grading failed</span>}
+                                            </>
+                                          )}
                                         </div>
                                         <div className='col-1'>
                                           {(smt["SID"] > -1 && hasAccess) ? <button type="button" className="btn btn-outline-dark" onClick={() => {loadSub(smt["SID"])}}><Download /></button>: ""}

@@ -50,7 +50,7 @@ services:
     container_name: backend
     restart: unless-stopped
     volumes:
-      - ~/grader/files:/files
+      - ${HOST_FILES_PATH:-~/grader/files}:/files
     depends_on:
       - mysql
     environment:
@@ -68,6 +68,9 @@ services:
       PUBKEY: ${ASSIGNMENT_RSA_PUBLIC_KEY:-${PUBKEY}}
       PRIKEY: ${ASSIGNMENT_RSA_PRIVATE_KEY:-${PRIKEY}}
       AUTH_PRIKEY: ${AUTHEN_RSA_PRIVATE_KEY:-${PRIKEY}}
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
+      RABBITMQ_QUEUE: grading
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       PYTHONUNBUFFERED: "1"
       TZ: Asia/Bangkok
     networks:
@@ -101,6 +104,126 @@ services:
     labels:
       - "com.centurylinklabs.watchtower.enable=true"
 
+  # one-shot: applies init.sql to an empty database, then db/migrations
+  db-migrator:
+    build:
+      context: ./db
+      dockerfile: Dockerfile
+    environment:
+      DB_HOST: mysql
+      DB_USER: root
+      DB_PASSWORD: ${MYSQL_ROOT_PASSWORD:-root}
+      DB_NAME: ${DB_NAME:-grader_dev}
+    restart: "no"
+    depends_on:
+      - mysql
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # grading queue
+  rabbitmq:
+    image: rabbitmq:3-management
+    container_name: rabbitmq
+    # the data directory is keyed by hostname, keep it stable or queued jobs are lost on recreate
+    hostname: rabbitmq
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-grader}
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASS:-graderpass}
+    volumes:
+      - rabbitmq-data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    networks:
+      - grader-network
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # the only route to the Docker daemon, reachable by grader-worker alone
+  docker-socket-proxy:
+    image: tecnativa/docker-socket-proxy
+    container_name: docker-socket-proxy
+    restart: unless-stopped
+    environment:
+      CONTAINERS: 1
+      IMAGES: 1
+      POST: 1
+      PING: 1
+      VERSION: 1
+      AUTH: 0
+      BUILD: 0
+      COMMIT: 0
+      CONFIGS: 0
+      DISTRIBUTION: 0
+      EVENTS: 0
+      EXEC: 0
+      INFO: 0
+      NETWORKS: 0
+      NODES: 0
+      PLUGINS: 0
+      SECRETS: 0
+      SERVICES: 0
+      SESSION: 0
+      SWARM: 0
+      SYSTEM: 0
+      TASKS: 0
+      VOLUMES: 0
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker-api
+    labels:
+      - "com.centurylinklabs.watchtower.enable=false"
+
+  # runs each submission in a throwaway GRADER_IMAGE container (pulled by the worker at startup)
+  grader-worker:
+    image: ghcr.io/cu-devclub/graderv1:grader-worker-latest
+    container_name: grader-worker
+    restart: unless-stopped
+    # let an in-flight grading job (GRADER_TIMEOUT 120s) finish before SIGKILL
+    stop_grace_period: 150s
+    environment:
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
+      RABBITMQ_QUEUE: grading
+      GRADER_CONCURRENCY: ${GRADER_CONCURRENCY:-4}
+      GRADER_IMAGE: ${GRADER_IMAGE:-ghcr.io/cu-devclub/graderv1:grader-runner-latest}
+      GRADER_MEM: ${GRADER_MEM:-1g}
+      GRADER_CPUS: ${GRADER_CPUS:-1}
+      GRADER_PIDS: ${GRADER_PIDS:-256}
+      GRADER_TIMEOUT: ${GRADER_TIMEOUT:-120}
+      DOCKER_HOST: tcp://docker-socket-proxy:2375
+      # host path of /jobs: the daemon resolves bind sources on the host, not in this container
+      HOST_JOBS_PATH: ${HOST_JOBS_PATH:-${HOME}/grader/jobs}
+      DBHOST: mysql
+      DBUSER: ${DB_USER:-grader}
+      DBPASS: ${DB_PASSWORD:-graderpassword}
+      DBNAME: ${DB_NAME:-grader_dev}
+      PYTHONUNBUFFERED: "1"
+      TZ: Asia/Bangkok
+    volumes:
+      - ${HOST_FILES_PATH:-~/grader/files}:/files:ro
+      - ${HOST_JOBS_PATH:-${HOME}/grader/jobs}:/jobs
+    depends_on:
+      rabbitmq:
+        condition: service_healthy
+      docker-socket-proxy:
+        condition: service_started
+      mysql:
+        condition: service_started
+      db-migrator:
+        condition: service_completed_successfully
+    networks:
+      - grader-network
+      - docker-api
+    labels:
+      - "com.centurylinklabs.watchtower.enable=true"
+
   watchtower:
     image: containrrr/watchtower:latest
     container_name: watchtower
@@ -113,11 +236,18 @@ services:
       - --interval
       - "60"
       - --cleanup
+      # watchtower ignores stop_grace_period, let an in-flight grading job finish
+      - --stop-timeout
+      - "150s"
 
 networks:
   # only the proxy can reach etcd (no auth, holds the private key)
   gateway-etcd:
     internal: true
+  # only grader-worker may talk to the Docker socket proxy
+  docker-api:
+    internal: true
 
 volumes:
   etcd-data:
+  rabbitmq-data:

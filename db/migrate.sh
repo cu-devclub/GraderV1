@@ -32,4 +32,10 @@ else
   echo "==> [db-migrator] (Set FORCE_INIT=true to force re-running init.sql)"
 fi
 
+# every file must be safe to re-run
+for migration in /app/migrations/*.sql; do
+  echo "==> [db-migrator] Applying ${migration##*/}..."
+  mysql -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER" "$DB_NAME" < "$migration"
+done
+
 echo "==> [db-migrator] Migration finished."

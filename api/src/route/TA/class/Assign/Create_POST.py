@@ -10,6 +10,7 @@ from function.GetGID import GetGID
 from function.loadconfig import UPLOAD_FOLDER
 from function.isCET import isCET
 import function.grader as grader
+from function.safe_filename import safe_component, is_safe_component, within
 
 gmt_timezone = pytz.timezone('Asia/Bangkok')
 
@@ -31,6 +32,20 @@ def main():
             'msg': "You don't have permission.",
             'data': {}
         }), 200
+
+    if not str(form.get("CSYID")).isdigit():
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
+
+    if any(not is_safe_component(f.filename) for f in request.files.values()):
+        return jsonify({
+            'success': False,
+            'msg': 'Invalid file name.',
+            'data': {}
+        }), 400
 
     try:
 
@@ -84,7 +99,13 @@ def main():
             os.makedirs(AddDirec)
 
         for i, hide in Additional_files:
-            AddPath = os.path.join(AddDirec, i.filename)
+            AddPath = os.path.join(AddDirec, safe_component(i.filename))
+            if not within(AddDirec, AddPath):
+                return jsonify({
+                    'success': False,
+                    'msg': 'Invalid file name.',
+                    'data': {}
+                }), 400
             i.save(AddPath)
             AddFileForQinfo.append(AddPath)
             addFile = "INSERT INTO addfile (LID, Path, CSYID, Hide) VALUES (%s, %s, %s, %s)"
@@ -94,8 +115,14 @@ def main():
         Question = json.loads(request.form.get('Question'))
 
         for i in range(int(form["QNum"])):
-            PathS = os.path.join(AddDirec, (f"Source_{i}_" + Source_files[i].filename))
-            PathR = os.path.join(AddDirec, (f"Release_{i}_" + Release_files[i].filename))
+            PathS = os.path.join(AddDirec, f"Source_{i}_{safe_component(Source_files[i].filename)}")
+            PathR = os.path.join(AddDirec, f"Release_{i}_{safe_component(Release_files[i].filename)}")
+            if not (within(AddDirec, PathS) and within(AddDirec, PathR)):
+                return jsonify({
+                    'success': False,
+                    'msg': 'Invalid file name.',
+                    'data': {}
+                }), 400
             Source_files[i].save(PathS)
             Release_files[i].save(PathR)
             Qinfo = grader.QinfoGenerate(PathS, addfile=AddFileForQinfo)

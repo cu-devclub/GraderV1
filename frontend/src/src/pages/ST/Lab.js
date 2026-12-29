@@ -73,6 +73,19 @@ function Lab() {
     }
   }, [LID]);
 
+  // poll while any submission is still in the grading queue
+  // (not while the exam check-in dialog is due: every LabInfo update would reopen it)
+  const isGrading = Boolean(
+    LabInfo?.Question.some(q => q.status === 'grading') &&
+    !(LabInfo.Info.Exam && !LabInfo.Info.Access && !LabInfo.Info.Lock)
+  );
+
+  useEffect(() => {
+    if (!isGrading) return;
+    const interval = setInterval(fetchData, 3000);
+    return () => clearInterval(interval);
+  }, [isGrading, fetchData]);
+
   useEffect(() => {
     const fetchData = async () => {
       try {
@@ -692,7 +705,17 @@ function Lab() {
                         <h6>Question: {i+1}</h6>
                       </div>
                       <div className="col-md-2">
-                        <b>{q.hideScore ? ("-") : (q.Score)}</b>/{q.Max}
+                        {q.status === 'grading' ? (
+                          <span className="badge bg-secondary" role="status">
+                            <span className="spinner-border spinner-border-sm me-1" aria-hidden="true" />
+                            Grading...
+                          </span>
+                        ) : (
+                          <>
+                            <b>{q.hideScore ? ("-") : (q.Score)}</b>/{q.Max}
+                            {q.status === 'failed' && <span className="badge bg-danger ms-2">Grading failed</span>}
+                          </>
+                        )}
                       </div>
                     </div>
                   </div>

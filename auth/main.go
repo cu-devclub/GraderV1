@@ -2,19 +2,11 @@ package main
 
 import (
 	"context"
-	"crypto/rand"
-	"crypto/rsa"
-	"crypto/sha256"
-	"crypto/x509"
-	"encoding/base64"
 	"encoding/json"
-	"encoding/pem"
 	"fmt"
 	"log"
 	"net/http"
 	"os"
-	"strings"
-	"time"
 
 	"github.com/gin-contrib/sessions"
 	"github.com/gin-contrib/sessions/cookie"
@@ -23,11 +15,9 @@ import (
 	"github.com/joho/godotenv"
 	"golang.org/x/oauth2"
 	"golang.org/x/oauth2/google"
-	oauth2Service "google.golang.org/api/oauth2/v2"
 )
 
 var googleOauthConfig *oauth2.Config
-var spkiKey *rsa.PublicKey
 
 func init() {
 	if err := godotenv.Load(); err != nil {
@@ -56,21 +46,8 @@ func init() {
 		ClientID:     config.Web.ClientID,
 		ClientSecret: config.Web.ClientSecret,
 		RedirectURL:  config.Web.RedirectURIs[0],
-		Scopes:       []string{"https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"},
+		Scopes:       []string{"openid", "https://www.googleapis.com/auth/userinfo.email", "https://www.googleapis.com/auth/userinfo.profile"},
 		Endpoint:     google.Endpoint,
-	}
-
-	rawPub := strings.ReplaceAll(os.Getenv("PUBKEY"), "\\n", "\n")
-	spkiBlock, _ := pem.Decode([]byte(rawPub))
-	if spkiBlock != nil {
-		pubInterface, err := x509.ParsePKIXPublicKey(spkiBlock.Bytes)
-		if err == nil {
-			spkiKey = pubInterface.(*rsa.PublicKey)
-		} else {
-			log.Printf("Warning: Failed to parse public key: %v", err)
-		}
-	} else {
-		log.Println("Warning: Failed to decode PEM block from PUBKEY")
 	}
 }
 
@@ -116,37 +93,17 @@ func handleGoogleCallback(c *gin.Context) {
 		return
 	}
 
-	client := googleOauthConfig.Client(context.Background(), token)
-	oauth2Service, err := oauth2Service.New(client)
-	if err != nil {
-		log.Println("Failed to create OAuth2 service:", err)
+	// Google-signed OIDC token; the backend verifies signature, audience and expiry
+	rawIDToken, ok := token.Extra("id_token").(string)
+	if !ok || rawIDToken == "" {
+		log.Println("No id_token in token response")
 		c.Redirect(http.StatusTemporaryRedirect, "/")
 		return
 	}
-
-	userInfo, err := oauth2Service.Userinfo.Get().Do()
-	if err != nil {
-		log.Println("Failed to get user info:", err)
-		c.Redirect(http.StatusTemporaryRedirect, "/")
-		return
-	}
-
-	location, err := time.LoadLocation("Asia/Bangkok")
-	if err != nil {
-		fmt.Println("Error loading location:", err)
-		return
-	}
-
-	plaintext := []byte(fmt.Sprintf("%s_%s_%s", userInfo.Email, userInfo.Name, time.Now().In(location).Format("2006-01-02 15:04:05")))
-	oaepLabel := []byte("")
-	oaepDigests := sha256.New()
-	ciphertext, _ := rsa.EncryptOAEP(oaepDigests, rand.Reader, spkiKey, plaintext, oaepLabel)
-
-	encodedCiphertext := base64.URLEncoding.EncodeToString(ciphertext)
 
 	frontendCallback := os.Getenv("FRONTEND_CALLBACK_URL")
 	if frontendCallback == "" {
 		frontendCallback = "https://grader.sc.chula.ac.th/callback"
 	}
-	c.Redirect(http.StatusTemporaryRedirect, fmt.Sprintf("%s?credential=%s", frontendCallback, encodedCiphertext))
+	c.Redirect(http.StatusTemporaryRedirect, fmt.Sprintf("%s?credential=%s", frontendCallback, rawIDToken))
 }

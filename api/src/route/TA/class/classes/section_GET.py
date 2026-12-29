@@ -1,11 +1,22 @@
 from function.db import get_db
 from flask import jsonify, request
+from function.isCET import isCET
+from flask_jwt_extended import jwt_required, get_jwt_identity
 
+@jwt_required()
 def main():
+    Email = get_jwt_identity()['email']
     conn = get_db()
     cursor = conn.cursor()
     
     CSYID = request.args.get("CSYID")
+
+    if not CSYID:
+        return jsonify({'success': False, 'msg': "Missing CSYID"}), 400
+
+    if not isCET(conn, cursor, Email, CSYID):
+        return jsonify({'success': False, 'msg': "You don't have permission"}), 403
+
     include_count = request.args.get("include_count") == "true"
     
     if include_count:
