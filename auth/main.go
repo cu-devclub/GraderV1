@@ -54,6 +54,7 @@ func init() {
 
 func main() {
 	r := gin.Default()
+	initTracing(r)
 
 	store := cookie.NewStore([]byte(os.Getenv("COOKIE_SECRET")))
 	r.Use(sessions.Sessions("mysession", store))

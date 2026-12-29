@@ -19,6 +19,7 @@ from prometheus_flask_exporter import PrometheusMetrics
 from function.db import get_db, get_dbdict
 from function.loadconfig import config, UPLOAD_FOLDER, isDev
 from function.publish_job import start_orphan_sweep
+from function.tracing import init_tracing
 
 
 # list route file
@@ -44,6 +45,9 @@ app = Flask(__name__)
 # path=None: never add /metrics to the public app, it is served on its own port below.
 # Grouped by url_rule so that probing random paths cannot create unbounded label values.
 PrometheusMetrics(app, path=None, group_by='url_rule')
+
+# no-op unless OTEL_ENABLED=true
+init_tracing(app)
 
 
 

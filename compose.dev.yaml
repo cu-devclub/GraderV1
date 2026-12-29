@@ -1,3 +1,12 @@
+# tracing settings shared by the instrumented services (anchors do not cross compose files,
+# so compose.prod.yaml and compose.dev.yaml each define it)
+x-otel: &otel
+  OTEL_ENABLED: ${OTEL_ENABLED:-false}
+  OTEL_EXPORTER_OTLP_ENDPOINT: http://tempo:4318
+  OTEL_EXPORTER_OTLP_PROTOCOL: http/protobuf
+  OTEL_SAMPLE_RATIO: ${OTEL_SAMPLE_RATIO:-1.0}
+  OTEL_RESOURCE_ATTRIBUTES: deployment.environment=${DEPLOY_ENV:-dev}
+
 services:
   # no proxy in dev: Grafana is published directly (3000 belongs to the frontend)
   grafana:
@@ -38,6 +47,8 @@ services:
       - "${API_PORT:-5000}:5000"
     working_dir: /app
     environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: grader-backend
       FLASK_DEBUG: 1
       DEV: ${DEV:-true}
       HOST: "0.0.0.0"
@@ -125,6 +136,8 @@ services:
     # let an in-flight grading job (GRADER_TIMEOUT 120s) finish before SIGKILL
     stop_grace_period: 150s
     environment:
+      <<: *otel
+      OTEL_SERVICE_NAME: grader-worker
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
       RABBITMQ_QUEUE: grading
       GRADER_CONCURRENCY: ${GRADER_CONCURRENCY:-4}

@@ -5,6 +5,7 @@ a failed attempt is republished to the same queue with header x-attempt incremen
 MAX_ATTEMPTS it is published to "<queue>.dlq". The original delivery is acked only after that
 publish is confirmed.
 """
+import contextlib
 import functools
 import json
 import logging
@@ -48,6 +49,84 @@ DURATION = Histogram("grader_job_duration_seconds", "Time spent on one grading a
 IN_FLIGHT = Gauge("grader_jobs_in_flight", "Deliveries being handled right now")
 RETRIES = Counter("grader_job_retries_total", "Messages republished for another attempt")
 DEAD_LETTERED = Counter("grader_job_dead_lettered_total", "Messages published to the DLQ")
+
+
+# ---------------------------------------------------------------- tracing
+# stays None unless OTEL_ENABLED=true, then every helper below does nothing
+
+_tracer = None
+
+
+def init_tracing(env=os.environ):
+    """Start OTLP/HTTP trace export. Never raises."""
+    global _tracer
+    if (env.get("OTEL_ENABLED") or "").strip().lower() != "true":
+        return
+    try:
+        from opentelemetry import trace
+        from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
+        from opentelemetry.sdk.resources import Resource
+        from opentelemetry.sdk.trace import TracerProvider
+        from opentelemetry.sdk.trace.export import BatchSpanProcessor
+        from opentelemetry.sdk.trace.sampling import ParentBased, TraceIdRatioBased
+
+        try:
+            ratio = min(max(float(env.get("OTEL_SAMPLE_RATIO") or 1.0), 0.0), 1.0)
+        except ValueError:
+            ratio = 1.0
+        # Resource.create also merges OTEL_RESOURCE_ATTRIBUTES
+        provider = TracerProvider(
+            resource=Resource.create(
+                {"service.name": env.get("OTEL_SERVICE_NAME") or "grader-worker"}),
+            sampler=ParentBased(TraceIdRatioBased(ratio)),
+        )
+        provider.add_span_processor(BatchSpanProcessor(OTLPSpanExporter()))
+        trace.set_tracer_provider(provider)
+        _tracer = provider.get_tracer("grader-worker")
+    except Exception as e:
+        log.warning("tracing not started: %s", type(e).__name__)
+
+
+def span_attribute(key, value):
+    """Set an attribute on the current span."""
+    if _tracer is not None:
+        from opentelemetry import trace
+        trace.get_current_span().set_attribute(key, value)
+
+
+@contextlib.contextmanager
+def traced(name, **options):
+    """A span under the current one, or under options["context"]."""
+    if _tracer is None:
+        yield
+        return
+    from opentelemetry.trace import Status, StatusCode
+
+    # exception text may hold connection details, record the type only
+    with _tracer.start_as_current_span(
+            name, record_exception=False, set_status_on_exception=False, **options) as span:
+        try:
+            yield
+        except BaseException as e:
+            span.set_status(Status(StatusCode.ERROR, type(e).__name__))
+            raise
+
+
+def grade_span(body, attributes):
+    """CONSUMER span continuing the trace of the message's optional traceparent field."""
+    if _tracer is None:
+        return contextlib.nullcontext()
+    from opentelemetry.trace import SpanKind
+    from opentelemetry.trace.propagation.tracecontext import TraceContextTextMapPropagator
+
+    try:
+        traceparent = json.loads(body.decode("utf-8"))["traceparent"]
+    except (ValueError, KeyError, TypeError, RecursionError):
+        traceparent = None
+    carrier = {"traceparent": traceparent} if isinstance(traceparent, str) else {}
+    return traced("grade_submission", kind=SpanKind.CONSUMER,
+                  context=TraceContextTextMapPropagator().extract(carrier),
+                  attributes=attributes)
 
 
 class BadMessage(ValueError):
@@ -356,11 +435,13 @@ def run_container(config, job_id):
                               timeout=config.timeout)
     except subprocess.TimeoutExpired:
         log.warning("runner %s exceeded %ss, killing", name, config.timeout)
+        span_attribute("sandbox.timed_out", True)
         remove_container(name)
         return False
     except BaseException:
         remove_container(name)
         raise
+    span_attribute("sandbox.exit_code", done.returncode)
     if done.returncode in DOCKER_INFRA_CODES:
         remove_container(name)
         raise RuntimeError(f"docker run failed with exit code {done.returncode}")
@@ -414,10 +495,12 @@ def process_job(config, job):
     exists, stored = fetch_timestamp(config, job)
     if not exists:
         log.warning("no submitted row, skipping %s", label)
+        span_attribute("outcome", "skipped")
         JOBS.labels("skipped").inc()
         return
     if is_superseded(stored, job["upload_time"]):
         log.info("superseded by a newer submission, skipping %s", label)
+        span_attribute("outcome", "skipped")
         JOBS.labels("skipped").inc()
         return
 
@@ -427,9 +510,12 @@ def process_job(config, job):
     try:
         stage_job(job, job_dir, config.files_dir)
         result = None
-        if run_container(config, job_id):
-            result = read_result(os.path.join(job_dir, "result.json"))
-        score, status = compute_score(result, job["max_score"])
+        with traced("sandbox_run"):
+            if run_container(config, job_id):
+                result = read_result(os.path.join(job_dir, "result.json"))
+            score, status = compute_score(result, job["max_score"])
+            span_attribute("sandbox.score", score)
+        span_attribute("outcome", status)
         if status == "failed":
             reason = result["error"] if result else "no usable result"
             log.warning("grading failed %s job=%s: %r", label, job_id, (reason or "")[:300])
@@ -449,9 +535,17 @@ def handle_delivery(config, body, attempt):
         job = parse_message(body)
     except BadMessage as e:
         log.error("invalid message, dead-lettering: %s", e)
+        with grade_span(body, {"outcome": "invalid"}):
+            pass
         return "dead"
     try:
-        process_job(config, job)
+        attributes = {"uid": job["uid"], "lid": job["lid"], "qid": job["qid"], "attempt": attempt}
+        with grade_span(body, attributes):
+            try:
+                process_job(config, job)
+            except Exception:
+                span_attribute("outcome", "retry" if attempt < MAX_ATTEMPTS else "error")
+                raise
         return "ack"
     except Exception:
         log.exception("attempt %s/%s failed uid=%s lid=%s qid=%s",
@@ -574,6 +668,7 @@ def main():
                         format="%(asctime)s %(levelname)s %(threadName)s %(message)s")
     # pika logs connection parameters at INFO
     logging.getLogger("pika").setLevel(logging.CRITICAL)
+    init_tracing()
     worker = Worker(Config())
     signal.signal(signal.SIGTERM, worker.stop)
     signal.signal(signal.SIGINT, worker.stop)
