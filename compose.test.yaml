@@ -23,6 +23,7 @@ services:
       PRIKEY: ${ASSIGNMENT_RSA_PRIVATE_KEY:-${PRIKEY}}
       PYTHONUNBUFFERED: "1"
       TZ: Asia/Bangkok
+      RABBITMQ_URL: amqp://${RABBITMQ_USER:-grader}:${RABBITMQ_PASS:-graderpass}@rabbitmq:5672/
       RABBITMQ_QUEUE: ${RABBITMQ_QUEUE:-grading-test}
     networks:
       - grader-network
