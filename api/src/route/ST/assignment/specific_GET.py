@@ -107,7 +107,8 @@ def main():
                 COALESCE(s.Timestamp, '') AS Timestamp,
                 q.LastEdit,
                 COALESCE(s.OriginalName, '') AS OriginalName,
-                l.showScoreOnLock
+                l.showScoreOnLock,
+                s.status
             FROM question q
             LEFT JOIN submitted s ON q.QID = s.QID AND q.LID = s.LID AND s.UID = %s
             LEFT JOIN lab l ON q.LID = l.LID
@@ -135,6 +136,7 @@ def main():
                 },
                 "Date": datetime.strptime(str(q[6]), "%Y-%m-%d %H:%M:%S").strftime("%d/%m/%Y %H:%M"),
                 "Score": float("{:.2f}".format(q[2])) if q[2] != None else "-",
+                "status": q[9],
                 "Max": int(q[3]),
                 "hideScore": bool(int(q[8])) and not lock
             })

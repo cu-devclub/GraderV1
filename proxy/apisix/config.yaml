@@ -58,6 +58,7 @@ deployment:
 plugins:
   - serverless-pre-function
   - proxy-rewrite
+  - response-rewrite
   - public-api
   - acme
 # L4 proxying is not used

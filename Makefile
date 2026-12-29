@@ -1,4 +1,4 @@
-.PHONY: install-tools pre-commit pre-commit-install pre-commit-update compose-dev compose-prod compose-down
+.PHONY: install-tools pre-commit pre-commit-install pre-commit-update compose-dev compose-prod compose-down build-runner
 
 # Native Windows GNU Make defaults to cmd.exe; the recipes below use POSIX syntax.
 SHELL := bash
@@ -25,7 +25,14 @@ pre-commit-update: ## Update pre-commit hook versions to the latest releases
 	python -m pre_commit autoupdate
 	$(DONE)
 
-compose-dev: ## Build and start the stack in dev mode
+# read from the shell, not .env: pass GRADER_IMAGE=... here too if you override it
+GRADER_IMAGE ?= grader-runner:latest
+
+build-runner: ## Build the sandbox image grader-worker runs
+	docker build -t $(GRADER_IMAGE) ./grader-runner
+	$(DONE)
+
+compose-dev: build-runner ## Build and start the stack in dev mode
 	docker compose -f compose.yaml -f compose.dev.yaml up -d --build
 	$(DONE)
 

@@ -73,7 +73,8 @@ def main():
                 QST.MaxScore,
                 SMT.Score,
                 SMT.Timestamp,
-                COALESCE(SMT.SID, -1) AS SID
+                COALESCE(SMT.SID, -1) AS SID,
+                SMT.status
             FROM question QST
             LEFT JOIN submitted SMT ON QST.QID = SMT.QID AND SMT.UID = %s
             WHERE QST.LID = %s
@@ -93,7 +94,7 @@ def main():
         all_score = 0.0
 
         for row in rows:
-            QID, MaxScore, score, timestamp, SID = row
+            QID, MaxScore, score, timestamp, SID, status = row
 
             score_val = float(score) if score is not None else 0.0
             sid_val = int(SID) if SID is not None else -1
@@ -129,6 +130,7 @@ def main():
                 "Time": timestamp_str,
                 "Late": late,
                 "Score": "{:.2f}".format(score_val),
+                "status": status,
                 "MaxScore": int(MaxScore),
                 "SID": sid_val
             })

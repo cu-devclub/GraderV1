@@ -139,6 +139,7 @@ CREATE TABLE IF NOT EXISTS `submitted` (
   `Timestamp` datetime DEFAULT NULL,
   `CSYID` int NOT NULL,
   `OriginalName` varchar(255) COLLATE utf8mb4_general_ci NOT NULL,
+  `status` varchar(16) COLLATE utf8mb4_general_ci DEFAULT NULL,
   PRIMARY KEY (`SID`),
   UNIQUE KEY `UNQ_SMD` (`QID`,`UID`)
 ) ENGINE=InnoDB AUTO_INCREMENT=197363 DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;

@@ -14,4 +14,5 @@ UPLOAD_FOLDER = os.path.join('files', 'UploadFile')
 
 isDev = config.get('DEV', 'false').lower() == "true"
 
+# new submissions are graded by grader-worker via RabbitMQ, only regrade.py still uses this
 executor = ThreadPoolExecutor(max_workers=1)
